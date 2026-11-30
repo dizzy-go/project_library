@@ -1,0 +1,15 @@
+{
+  "volumes": {
+    "copies": 240,
+    "readers": 150,
+    "loans": 480
+  },
+  "active": 126,
+  "active_overdue": 88,
+  "overdue_total": 235,
+  "active_overdue_share": 69.84126984126983,
+  "average_days": 4.825531914893617,
+  "median_days": 5,
+  "export_matches": 235,
+  "validator_seconds": 0.0463
+}

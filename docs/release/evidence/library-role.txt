@@ -1,0 +1,2 @@
+﻿posting, busy copy, early return, return date, overdue days, duplicate return, unposting: OK
+report allowed; CSV form and server import denied

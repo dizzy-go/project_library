@@ -1,0 +1,4 @@
+/build/
+*.1CD
+*.cfl
+__pycache__/

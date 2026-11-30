@@ -1,0 +1,5 @@
+﻿managed forms instantiated
+loans=480, active=126, active_overdue=88
+late=235, mean=4,825531914893617021276595745, median=5
+dcs_rows=241
+filtered_overdue=0
