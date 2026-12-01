@@ -33,7 +33,7 @@
 		</InternalInfo>
 		<Properties>
 			<Name>Библиотека</Name>
-			<Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Библиотека: выдача и просрочки</v8:content></v8:item></Synonym>
+			<Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>БиблиоУчёт: выдача и просрочки</v8:content></v8:item></Synonym>
 			<Comment/>
 			<NamePrefix/>
 			<ConfigurationExtensionCompatibilityMode>Version8_5_1</ConfigurationExtensionCompatibilityMode>
@@ -44,7 +44,7 @@
 			<ScriptVariant>Russian</ScriptVariant>
 			<DefaultRoles/>
 			<Vendor/>
-			<Version>0.1.0</Version>
+			<Version>0.2.0</Version>
 			<UpdateCatalogAddress/>
 			<IncludeHelpInContents>false</IncludeHelpInContents>
 			<UseManagedFormInOrdinaryApplication>false</UseManagedFormInOrdinaryApplication>
