@@ -3,7 +3,7 @@ import argparse
 import csv
 import json
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from statistics import mean, median
 from time import perf_counter
@@ -39,9 +39,12 @@ def index(rows, name):
 
 
 def strict_date(value):
-    parsed = date.fromisoformat(value)
+    if "T" in value:
+        parsed = datetime.fromisoformat(value)
+    else:
+        parsed = date.fromisoformat(value)
     require(parsed.isoformat() == value, f"invalid ISO date: {value!r}")
-    return parsed
+    return parsed.date() if isinstance(parsed, datetime) else parsed
 
 
 def validate(folder, cutoff):
@@ -63,7 +66,8 @@ def validate(folder, cutoff):
     for key, (reader, book, issue, due, back) in loans.items():
         require(reader.casefold() in readers and book.casefold() in books, f"{key}: bad foreign key")
         start, deadline, end = strict_date(issue), strict_date(due), strict_date(back) if back else None
-        require(start <= deadline and (end is None or start <= end), f"{key}: bad date order")
+        require(start <= deadline and (end is None or datetime.fromisoformat(issue) <= datetime.fromisoformat(back)),
+                f"{key}: bad date order")
         for other_start, other_end in previous[book.casefold()]:
             require(not ((other_end is None or other_end > start)
                 and (end is None or other_start < end)), f"{key}: overlapping loans")
