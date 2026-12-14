@@ -21,7 +21,9 @@
 | [data](data/) | [Правила обмена](data/schemas/), [генератор и валидатор](data/scripts/), ранние наборы [T1](data/T1/) и [T2](data/T2/), [эталоны](data/golden/) |
 | [docs](docs/) | [Техническое задание](docs/ТЗ_Библиотека.docx), [руководство](docs/06-user-guide.md), [деморедакция с данными](docs/release/demo-2026-12-01/) и [протоколы](docs/release/evidence/) |
 
-Для демонстрации используйте [набор на 1 декабря 2026 года](docs/release/demo-2026-12-01/). В нём сохранён снимок конфигурации на дату выпуска. Рабочие исходники в [1c/config](1c/config/) дополнительно учитывают время операций до конца контрольного дня.
+Единственный каталог исходников 1С — [1c/config](1c/config/). Для демонстрации откройте [готовую базу DT](docs/release/demo-2026-12-01/BiblioUchet-Demo.dt). Для пустой базы используйте [конфигурацию CF](docs/release/demo-2026-12-01/BiblioUchet-Demo.cf). Обе выгрузки пересобраны 14 декабря 2026 года. В отчёт входят операции до конца контрольного дня.
+
+[Протокол сверки 1С и REST API](docs/release/demo-2026-12-01/verification.md) содержит результаты проверки обоих файлов, всех шести вариантов СКД и контрольные суммы SHA-256.
 
 ## Автоматическая проверка
 
@@ -133,7 +135,7 @@ Remove-Variable session, headers
 Для файлового обмена загружайте `books.csv`, затем `readers.csv` и `loans.csv`. В демокаталоге 400 экземпляров датированы ранее 1900 года. Их загружает специальная команда `npm run demo`. Обычный импорт принимает годы 1900–2100. Для экспорта выбирайте новую папку, чтобы сохранить оригиналы.
 
 - [Техническое задание](docs/ТЗ_Библиотека.docx) · [Руководство по 1С](docs/06-user-guide.md) · [Исходники 1С](1c/README.md)
-- [Форматы CSV](data/schemas/README.md) · [Проверки 1С](docs/release/verification-1c.md) · [Архив отчётов](https://github.com/dizzy-go/project_library/raw/1fb46e6011017e0df9efc5f7cf4618123f65d2f2/docs/release/demo-2026-12-01/BiblioUchet-Reports.zip)
+- [Форматы CSV](data/schemas/README.md) · [Ранние проверки 1С на T1](docs/release/verification-1c.md) · [Архив отчётов](https://github.com/dizzy-go/project_library/raw/1fb46e6011017e0df9efc5f7cf4618123f65d2f2/docs/release/demo-2026-12-01/BiblioUchet-Reports.zip)
 - [Руководство по API и обмену](backend/README.md) · [Миграции](backend/migrations) · [Тесты](backend/tests)
 
 ## Команда
