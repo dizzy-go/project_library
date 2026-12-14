@@ -1,0 +1,2382 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "БиблиоУчёт",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "jwt": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "jwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "400, 401, 403, 404, 409, 413, 422 или 500",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "details": {}
+              }
+            },
+            "example": {
+              "code": "BOOK_ALREADY_ON_LOAN",
+              "message": "Книга уже выдана",
+              "details": []
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "Вход",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "user_id": 1,
+                  "login": "head",
+                  "full_name": "Заведующий",
+                  "role": "head",
+                  "actions": [
+                    "read",
+                    "operate",
+                    "report",
+                    "analytics"
+                  ],
+                  "token": "<JWT>"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "login",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Отзыв сессии",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Успех"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Текущая сессия",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "user_id": 1,
+                  "login": "head",
+                  "full_name": "Заведующий",
+                  "role": "head",
+                  "actions": [
+                    "read",
+                    "operate",
+                    "report",
+                    "analytics"
+                  ],
+                  "today": "2026-12-01"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/books": {
+      "get": {
+        "summary": "Список books",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "book_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "udk",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "book_code",
+                "title",
+                "author",
+                "udk",
+                "status"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "page": 1,
+                  "limit": 1,
+                  "total": 500,
+                  "items": [
+                    {
+                      "book_code": "B0001",
+                      "title": "Капитанская дочка",
+                      "author": "Александр Пушкин",
+                      "year": 1836,
+                      "udk": "821.161.1",
+                      "inventory_no": null,
+                      "status": "on_loan",
+                      "demo": true,
+                      "reader_id": "R0130",
+                      "loan_id": 1501,
+                      "fio": "Ершова Ольга Викторовна"
+                    }
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "admin. Создать запись",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "book_code": "B0001",
+                  "title": "Капитанская дочка",
+                  "author": "Александр Пушкин",
+                  "year": 2020,
+                  "udk": "821.161.1",
+                  "inventory_no": null,
+                  "status": "available",
+                  "demo": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "book_code": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 1900,
+                    "maximum": 2100
+                  },
+                  "udk": {
+                    "type": "string"
+                  },
+                  "inventory_no": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "written_off"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "book_code",
+                  "title",
+                  "author",
+                  "year",
+                  "udk"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readers": {
+      "get": {
+        "summary": "Список readers",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "reader_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reader_id",
+                "fio",
+                "group_name",
+                "status"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "page": 1,
+                  "limit": 1,
+                  "total": 300,
+                  "items": [
+                    {
+                      "reader_id": "R0130",
+                      "fio": "Ершова Ольга Викторовна",
+                      "group_name": "Учебная группа 10",
+                      "faculty": null,
+                      "registered_at": null,
+                      "status": "active",
+                      "active_count": 1,
+                      "overdue_count": 1
+                    }
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "admin. Создать запись",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "reader_id": "R0130",
+                  "fio": "Ершова Ольга Викторовна",
+                  "group_name": "Учебная группа 10",
+                  "faculty": null,
+                  "registered_at": null,
+                  "status": "active"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reader_id": {
+                    "type": "string"
+                  },
+                  "fio": {
+                    "type": "string"
+                  },
+                  "group_name": {
+                    "type": "string"
+                  },
+                  "faculty": {
+                    "type": "string"
+                  },
+                  "registered_at": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "blocked"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "reader_id",
+                  "fio",
+                  "group_name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/loans": {
+      "get": {
+        "summary": "Список loans",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "loan_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "external_loan_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reader_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "book_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "issue_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "due_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days_overdue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "loan_id",
+                "external_loan_id",
+                "reader_id",
+                "book_code",
+                "status",
+                "issue_date",
+                "due_date",
+                "days_overdue"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "page": 1,
+                  "limit": 1,
+                  "total": 2000,
+                  "items": [
+                    {
+                      "loan_id": 1501,
+                      "external_loan_id": "L01501",
+                      "reader_id": "R0130",
+                      "book_code": "B0001",
+                      "issue_date": "2026-11-01T11:40:00",
+                      "due_date": "2026-11-15T00:00:00",
+                      "return_date": null,
+                      "status": "overdue",
+                      "issued_by": null,
+                      "actual_days": null,
+                      "days_overdue": 16,
+                      "fio": "Ершова Ольга Викторовна",
+                      "group_name": "Учебная группа 10",
+                      "title": "Капитанская дочка",
+                      "author": "Александр Пушкин",
+                      "udk": "821.161.1"
+                    }
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "librarian, head. Выдача",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "loan_id": 1501,
+                  "external_loan_id": "W0123456789012345678901",
+                  "reader_id": "R0130",
+                  "book_code": "B0001",
+                  "issue_date": "2026-11-01T11:40:00",
+                  "due_date": "2026-11-15T00:00:00",
+                  "return_date": null,
+                  "status": "overdue",
+                  "issued_by": 1,
+                  "actual_days": null,
+                  "days_overdue": 16
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "book_code": {
+                    "type": "string"
+                  },
+                  "reader_id": {
+                    "type": "string"
+                  },
+                  "issue_date": {
+                    "type": "string",
+                    "example": "2026-12-01T10:30:00",
+                    "description": "YYYY-MM-DD или YYYY-MM-DDTHH:mm:ss"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "book_code",
+                  "reader_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "admin. Список users",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "login",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "full_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "user_id",
+                "login",
+                "full_name",
+                "role"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "page": 1,
+                  "limit": 1,
+                  "total": 1,
+                  "items": [
+                    {
+                      "user_id": 1,
+                      "login": "head",
+                      "full_name": "Заведующий",
+                      "role": "head",
+                      "is_active": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "admin. Создать запись",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "user_id": 1,
+                  "login": "head",
+                  "full_name": "Заведующий",
+                  "role": "head",
+                  "is_active": true
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "full_name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "head",
+                      "admin",
+                      "librarian"
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 128
+                  },
+                  "is_active": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "login",
+                  "full_name",
+                  "role",
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "summary": "admin. Список audit",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "object",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "at",
+                "user_id",
+                "action",
+                "result",
+                "object"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "page": 1,
+                  "limit": 1,
+                  "total": 1,
+                  "items": [
+                    {
+                      "id": 1,
+                      "at": "2026-12-01T10:00:00Z",
+                      "user_id": 1,
+                      "action": "issue",
+                      "object": "loan/23",
+                      "result": "ok"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/imports/{id}/errors": {
+      "get": {
+        "summary": "admin. Список imports/{id}/errors",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "line",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "line",
+                "field",
+                "id"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "page": 1,
+                  "limit": 1,
+                  "total": 1,
+                  "items": [
+                    {
+                      "line": 2,
+                      "field": "year",
+                      "reason": "Недопустимое или пустое значение",
+                      "hint": "Укажите четыре цифры, 1900–2100",
+                      "id": 1,
+                      "file_name": "books.csv",
+                      "batch_id": 2
+                    }
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/books/{book_code}": {
+      "get": {
+        "summary": "Карточка экземпляра",
+        "parameters": [
+          {
+            "name": "book_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "book_code": "B0001",
+                  "title": "Капитанская дочка",
+                  "author": "Александр Пушкин",
+                  "year": 1836,
+                  "udk": "821.161.1",
+                  "inventory_no": null,
+                  "status": "on_loan",
+                  "demo": true,
+                  "current": {
+                    "loan_id": 1501,
+                    "external_loan_id": "L01501",
+                    "reader_id": "R0130",
+                    "book_code": "B0001",
+                    "issue_date": "2026-11-01T11:40:00",
+                    "due_date": "2026-11-15T00:00:00",
+                    "return_date": null,
+                    "status": "overdue",
+                    "issued_by": null,
+                    "actual_days": null,
+                    "days_overdue": 16
+                  },
+                  "history": [
+                    {
+                      "loan_id": 1501,
+                      "external_loan_id": "L01501",
+                      "reader_id": "R0130",
+                      "book_code": "B0001",
+                      "issue_date": "2026-11-01T11:40:00",
+                      "due_date": "2026-11-15T00:00:00",
+                      "return_date": null,
+                      "status": "overdue",
+                      "issued_by": null,
+                      "actual_days": null,
+                      "days_overdue": 16
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "admin. Изменить запись",
+        "parameters": [
+          {
+            "name": "book_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "book_code": "B0001",
+                  "title": "Капитанская дочка",
+                  "author": "Александр Пушкин",
+                  "year": 2020,
+                  "udk": "821.161.1",
+                  "inventory_no": null,
+                  "status": "available",
+                  "demo": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 1900,
+                    "maximum": 2100
+                  },
+                  "udk": {
+                    "type": "string"
+                  },
+                  "inventory_no": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "written_off"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readers/{reader_id}": {
+      "get": {
+        "summary": "Карточка читателя",
+        "parameters": [
+          {
+            "name": "reader_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "reader_id": "R0130",
+                  "fio": "Ершова Ольга Викторовна",
+                  "group_name": "Учебная группа 10",
+                  "faculty": null,
+                  "registered_at": null,
+                  "status": "active",
+                  "active": [
+                    {
+                      "loan_id": 1501,
+                      "external_loan_id": "L01501",
+                      "reader_id": "R0130",
+                      "book_code": "B0001",
+                      "issue_date": "2026-11-01T11:40:00",
+                      "due_date": "2026-11-15T00:00:00",
+                      "return_date": null,
+                      "status": "overdue",
+                      "issued_by": null,
+                      "actual_days": null,
+                      "days_overdue": 16
+                    }
+                  ],
+                  "history": [
+                    {
+                      "loan_id": 1501,
+                      "external_loan_id": "L01501",
+                      "reader_id": "R0130",
+                      "book_code": "B0001",
+                      "issue_date": "2026-11-01T11:40:00",
+                      "due_date": "2026-11-15T00:00:00",
+                      "return_date": null,
+                      "status": "overdue",
+                      "issued_by": null,
+                      "actual_days": null,
+                      "days_overdue": 16
+                    }
+                  ],
+                  "active_count": 1,
+                  "overdue_count": 1,
+                  "total_days": 16,
+                  "max_days": 16
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "admin. Изменить запись",
+        "parameters": [
+          {
+            "name": "reader_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "reader_id": "R0130",
+                  "fio": "Ершова Ольга Викторовна",
+                  "group_name": "Учебная группа 10",
+                  "faculty": null,
+                  "registered_at": null,
+                  "status": "active"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fio": {
+                    "type": "string"
+                  },
+                  "group_name": {
+                    "type": "string"
+                  },
+                  "faculty": {
+                    "type": "string"
+                  },
+                  "registered_at": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "blocked"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user_id}": {
+      "patch": {
+        "summary": "admin. Изменить запись",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "user_id": 1,
+                  "login": "head",
+                  "full_name": "Заведующий",
+                  "role": "head",
+                  "is_active": true
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "full_name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "head",
+                      "admin",
+                      "librarian"
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 128
+                  },
+                  "is_active": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/loans/{loan_id}/return": {
+      "post": {
+        "summary": "librarian, head. Возврат",
+        "parameters": [
+          {
+            "name": "loan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "loan_id": 1501,
+                  "external_loan_id": "L01501",
+                  "reader_id": "R0130",
+                  "book_code": "B0001",
+                  "issue_date": "2026-11-01T11:40:00",
+                  "due_date": "2026-11-15T00:00:00",
+                  "return_date": "2026-12-01T00:00:00",
+                  "status": "returned",
+                  "issued_by": null,
+                  "actual_days": 16,
+                  "days_overdue": 16
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "return_date": {
+                    "type": "string",
+                    "example": "2026-12-01T10:30:00",
+                    "description": "YYYY-MM-DD или YYYY-MM-DDTHH:mm:ss"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/overdue": {
+      "get": {
+        "summary": "librarian, head. Произвольный период доступен head",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "days_overdue"
+              ]
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "active"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "udk",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "max_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "page": 1,
+                  "limit": 1,
+                  "total": 4,
+                  "items": [
+                    {
+                      "reader_id": "R0033",
+                      "fio": "Антонов Павел Игоревич",
+                      "group": "Учебная группа 03",
+                      "book_code": "B0204",
+                      "title": "Дворянское гнездо",
+                      "issue_date": "2026-11-12T10:50:00",
+                      "due_date": "2026-11-26T00:00:00",
+                      "return_date": null,
+                      "days_overdue": 5
+                    }
+                  ],
+                  "as_of": "2026-12-01",
+                  "total_days": 14
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/reports/kpi": {
+      "get": {
+        "summary": "head. Вся выборка без пагинации",
+        "parameters": [
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "days_overdue"
+              ]
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "active"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "udk",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "max_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "active": 5,
+                  "active_overdue": 5,
+                  "share": 100,
+                  "count": 4,
+                  "total_days": 14,
+                  "average": 3.5,
+                  "median": 3.5,
+                  "as_of": "2026-12-01",
+                  "groups": [
+                    {
+                      "group": "Учебная группа 03",
+                      "active": 5,
+                      "active_overdue": 5,
+                      "share": 100,
+                      "count": 4,
+                      "total_days": 14,
+                      "average": 3.5,
+                      "median": 3.5
+                    }
+                  ],
+                  "top_readers": [
+                    {
+                      "reader_id": "R0153",
+                      "fio": "Ильин Максим Игоревич",
+                      "total_days": 7
+                    }
+                  ],
+                  "top_books": [
+                    {
+                      "title": "Дворянское гнездо",
+                      "author": "Иван Тургенев",
+                      "total_days": 5
+                    }
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/imports": {
+      "post": {
+        "summary": "admin. Подтвердить повторной отправкой файла",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "books",
+                "readers",
+                "loans"
+              ]
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "loans.csv"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "batch_id": 1,
+                  "entity_type": "books",
+                  "file_name": "books.csv",
+                  "rows_ok": 1,
+                  "rows_total": 1,
+                  "rows_failed": 0,
+                  "rows_skipped": 0,
+                  "status": "completed",
+                  "uploaded_at": "2026-12-01T00:00:00Z",
+                  "uploaded_by": 2,
+                  "note": null,
+                  "errors": []
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              },
+              "example": "reader_id,fio,group\n0001,Иванов,03"
+            }
+          }
+        }
+      }
+    },
+    "/imports/preview": {
+      "post": {
+        "summary": "admin. Проверить CSV",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "books",
+                "readers",
+                "loans"
+              ]
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "loans.csv"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "batch_id": 1,
+                  "entity_type": "books",
+                  "file_name": "books.csv",
+                  "rows_ok": 1,
+                  "rows_total": 1,
+                  "rows_failed": 0,
+                  "rows_skipped": 0,
+                  "status": "preview",
+                  "uploaded_at": "2026-12-01T00:00:00Z",
+                  "uploaded_by": 2,
+                  "note": null,
+                  "errors": []
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              },
+              "example": "reader_id,fio,group\n0001,Иванов,03"
+            }
+          }
+        }
+      }
+    },
+    "/imports/{id}": {
+      "get": {
+        "summary": "admin. Партия",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "batch_id": 1,
+                  "entity_type": "books",
+                  "file_name": "books.csv",
+                  "rows_ok": 1,
+                  "rows_total": 1,
+                  "rows_failed": 0,
+                  "rows_skipped": 0,
+                  "status": "completed",
+                  "uploaded_at": "2026-12-01T00:00:00Z",
+                  "uploaded_by": 2,
+                  "note": null
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/exports/{entity}": {
+      "get": {
+        "summary": "admin. CSV для 1С",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "books",
+                "readers",
+                "loans"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/settings/policy": {
+      "get": {
+        "summary": "admin. Политика",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "setting_id": 1,
+                  "loan_days": 14,
+                  "max_active_loans": 5,
+                  "updated_at": "2026-12-01T00:00:00Z",
+                  "updated_by": null
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "admin. Изменение политики",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "setting_id": 1,
+                  "loan_days": 14,
+                  "max_active_loans": 5,
+                  "updated_at": "2026-12-01T00:00:00Z",
+                  "updated_by": null
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "loan_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "max_active_loans": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

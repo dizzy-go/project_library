@@ -1,0 +1,187 @@
+import express, {
+  type Request,
+  type Response,
+  type ErrorRequestHandler,
+} from "express";
+import cors from "cors";
+import { z } from "zod";
+import { pool, check, audit, Problem, today } from "./db.js";
+import { auth, signIn, logout, write } from "./users.js";
+import { refresh, operate } from "./loans.js";
+import { report } from "./reports.js";
+import { ingest, exchange, entities } from "./import.js";
+import { card, list } from "./lists.js";
+export const app = express(),
+  api = express.Router();
+app.disable("x-powered-by");
+app.use(cors({ origin: process.env.WEB_ORIGIN || "http://localhost:5173" }));
+app.use("/api/v1", api);
+api.use(express.json({ limit: "64kb" }));
+api.post("/auth/login", async (req, res) => res.json(await signIn(req.body)));
+api.use(async (req, res, next) => {
+  const { sid, me } = await auth(req.headers.authorization);
+  res.locals = { sid, me, id: me.user_id, head: me.role === "head" };
+  next();
+});
+function allow(action: string) {
+  return (_: Request, res: Response, next: express.NextFunction) => {
+    check(
+      res.locals.me.actions.includes(action),
+      "FORBIDDEN",
+      "Недостаточно прав",
+      403,
+    );
+    next();
+  };
+}
+const admin = allow("admin"),
+  ops = allow("operate");
+const id = z.coerce.number().int().positive().max(2147483647);
+async function send(req: Request, res: Response, data: unknown) {
+  if (typeof data === "string") {
+    await audit(pool, res.locals.id, "export", req.path);
+    res.attachment("export.csv").type("text/csv").send(data);
+  } else res.json(data);
+}
+api.get("/auth/me", (_, res) => res.json({ ...res.locals.me, today: today() }));
+api.post("/auth/logout", async (_, res) => {
+  await logout(res.locals.id, res.locals.sid);
+  res.sendStatus(204);
+});
+for (const key of ["books", "readers", "loans", "audit", "users"] as const) {
+  const restricted = key === "users" || key === "audit";
+  api.get("/" + key, allow(restricted ? "admin" : "read"), async (req, res) => {
+    if (!restricted) await refresh();
+    await send(req, res, await list(key, req.query, res.locals.head));
+  });
+}
+for (const key of ["books", "readers", "users"] as const) {
+  if (key !== "users")
+    api.get("/" + key + "/:key", async (req, res) => {
+      await refresh();
+      res.json(await card(key === "books", String(req.params.key)));
+    });
+  api.post("/" + key, admin, async (req, res) =>
+    res.status(201).json(await write(res.locals.id, key, req.body)),
+  );
+  api.patch("/" + key + "/:key", admin, async (req, res) =>
+    res.json(
+      await write(
+        res.locals.id,
+        key,
+        req.body,
+        String(key === "users" ? id.parse(req.params.key) : req.params.key),
+      ),
+    ),
+  );
+}
+api.post("/loans", ops, async (req, res) =>
+  res.status(201).json(await operate(res.locals.id, req.body)),
+);
+api.post("/loans/:id/return", ops, async (req, res) => {
+  await refresh();
+  res.json(await operate(res.locals.id, req.body, id.parse(req.params.id)));
+});
+for (const key of ["overdue", "kpi"])
+  api.get(
+    "/reports/" + key,
+    allow(key === "kpi" ? "analytics" : "report"),
+    async (req, res) => {
+      if (!req.query.as_of) await refresh();
+      await send(
+        req,
+        res,
+        await report(req.query, key === "kpi", res.locals.head),
+      );
+    },
+  );
+api.get("/settings/policy", admin, async (_, res) =>
+  res.json((await pool.query("select * from policy_setting")).rows[0]),
+);
+api.patch("/settings/policy", admin, async (req, res) =>
+  res.json(await write(res.locals.id, "policy", req.body, "1")),
+);
+api.get("/exports/:entity", admin, async (req, res) =>
+  send(req, res, await exchange(entities.parse(req.params.entity))),
+);
+for (const path of ["/imports", "/imports/preview"])
+  api.post(
+    path,
+    admin,
+    express.raw({ type: "text/csv", limit: "10mb" }),
+    async (req, res) => {
+      check(
+        Buffer.isBuffer(req.body),
+        "CSV_REQUIRED",
+        "Передайте один файл text/csv",
+        400,
+      );
+      res.json(
+        await ingest(
+          entities.parse(req.query.entity),
+          req.body,
+          res.locals.id,
+          path.endsWith("preview"),
+          false,
+          z
+            .string()
+            .regex(/^[\p{L}\p{N}_. -]{1,120}\.csv$/iu)
+            .optional()
+            .parse(req.query.filename),
+        ),
+      );
+    },
+  );
+api.get(["/imports/:id", "/imports/:id/errors"], admin, async (req, res) => {
+  const n = id.parse(req.params.id);
+  const batch = (
+    await pool.query("select * from import_batch where batch_id=$1", [n])
+  ).rows[0];
+  check(batch, "NOT_FOUND", "Партия не найдена", 404);
+  await send(
+    req,
+    res,
+    req.path.endsWith("/errors")
+      ? await list("errors", req.query, false, n)
+      : batch,
+  );
+});
+app.use(() => {
+  throw new Problem(404, "NOT_FOUND", "Маршрут не найден");
+});
+const handle: ErrorRequestHandler = async (e, req, res, _next) => {
+  const err =
+    e instanceof Problem
+      ? e
+      : e instanceof z.ZodError
+        ? new Problem(
+            422,
+            "VALIDATION",
+            "Проверьте поля",
+            e.issues.map((i) => ({ field: i.path.join("."), reason: i.code })),
+          )
+        : e.code === "23505"
+          ? new Problem(409, "DUPLICATE", "Запись уже существует")
+          : e.status === 400 || e.status === 413
+            ? new Problem(
+                e.status,
+                "BAD_BODY",
+                "Неверное тело или размер запроса",
+              )
+            : new Problem(500, "INTERNAL", "Ошибка сервера");
+  try {
+    await audit(
+      pool,
+      res.locals.id ?? null,
+      req.method,
+      req.path.split("?")[0],
+      String(err.status) + " " + err.code,
+    );
+  } catch {
+    console.error("Ошибка аудита");
+  }
+  res
+    .status(err.status)
+    .json({ code: err.code, message: err.message, details: err.details });
+};
+app.use(handle);

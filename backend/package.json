@@ -1,0 +1,34 @@
+{
+  "name": "biblio-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "migrate": "node dist/main.js migrate",
+    "demo": "node dist/main.js demo",
+    "test": "npm run build && node tests/check.mjs"
+  },
+  "dependencies": {
+    "pg": "^8",
+    "express": "^5",
+    "jsonwebtoken": "^9",
+    "csv-parse": "^6",
+    "csv-stringify": "^6",
+    "zod": "^3",
+    "dotenv": "^16",
+    "cors": "^2"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/pg": "^8",
+    "@types/node": "^20",
+    "@types/express": "^5",
+    "@types/jsonwebtoken": "^9",
+    "@types/cors": "^2",
+    "prettier": "^3"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/windows-x64": "16.16.0-beta.19"
+  }
+}

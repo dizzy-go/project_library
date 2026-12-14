@@ -1,0 +1,20 @@
+{
+  "page": 1,
+  "limit": 1,
+  "total": 500,
+  "items": [
+    {
+      "book_code": "B0001",
+      "title": "Капитанская дочка",
+      "author": "Александр Пушкин",
+      "year": 1836,
+      "udk": "821.161.1",
+      "inventory_no": null,
+      "status": "on_loan",
+      "demo": true,
+      "reader_id": "R0130",
+      "loan_id": 1501,
+      "fio": "Ершова Ольга Викторовна"
+    }
+  ]
+}
