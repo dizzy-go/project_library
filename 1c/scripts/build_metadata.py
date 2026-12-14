@@ -6,7 +6,7 @@ import shutil
 
 root = Path(__file__).resolve().parents[2]
 seed = root / "build" / "seed"
-dest = root / "src" / "1c" / "config"
+dest = root / "1c" / "config"
 shutil.copytree(seed, dest, dirs_exist_ok=True)
 base = (seed / "Configuration.xml").read_text(encoding="utf-8-sig")
 header = base.splitlines()[1]

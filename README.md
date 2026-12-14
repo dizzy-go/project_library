@@ -12,6 +12,17 @@
 | Подключить фронтенд | [OpenAPI](backend/openapi.json), [пример каталога](backend/mocks/books.json), [пример отчёта](backend/mocks/overdue.json) |
 | Открыть готовую базу 1С | [Инструкция для 1С](docs/06-user-guide.md) |
 
+## Структура репозитория
+
+| Каталог | Содержимое |
+|---|---|
+| [1c](1c/) | [Конфигурация](1c/config/), [запрос отчёта](1c/report-query.txt), [скрипты сборки](1c/scripts/) и [тесты 1С](1c/tests/) |
+| [backend](backend/) | [Код API](backend/src/), [миграции PostgreSQL](backend/migrations/), [контракт](backend/openapi.json) и [тесты HTTP](backend/tests/) |
+| [data](data/) | [Правила обмена](data/schemas/), [генератор и валидатор](data/scripts/), ранние наборы [T1](data/T1/) и [T2](data/T2/), [эталоны](data/golden/) |
+| [docs](docs/) | [Техническое задание](docs/ТЗ_Библиотека.docx), [руководство](docs/06-user-guide.md), [деморедакция с данными](docs/release/demo-2026-12-01/) и [протоколы](docs/release/evidence/) |
+
+Для демонстрации используйте [набор на 1 декабря 2026 года](docs/release/demo-2026-12-01/). В нём сохранён снимок конфигурации на дату выпуска. Рабочие исходники в [1c/config](1c/config/) дополнительно учитывают время операций до конца контрольного дня.
+
 ## Автоматическая проверка
 
 Для Windows нужны Git, PowerShell 7.2 или новее и Docker Desktop с запущенным Linux-движком. Устанавливать Node.js, PostgreSQL и 1С отдельно для этой проверки не требуется. При первом запуске нужен интернет для загрузки образов и зависимостей.
@@ -121,8 +132,8 @@ Remove-Variable session, headers
 
 Для файлового обмена загружайте `books.csv`, затем `readers.csv` и `loans.csv`. В демокаталоге 400 экземпляров датированы ранее 1900 года. Их загружает специальная команда `npm run demo`. Обычный импорт принимает годы 1900–2100. Для экспорта выбирайте новую папку, чтобы сохранить оригиналы.
 
-- [Техническое задание](docs/ТЗ_Библиотека.docx) · [Руководство по 1С](docs/06-user-guide.md) · [Исходники 1С](src/1c/README.md)
-- [Форматы CSV](data/schemas/README.md) · [Проверки 1С](docs/release/verification-1c.md) · [Архив отчётов](docs/release/demo-2026-12-01/BiblioUchet-Reports.zip)
+- [Техническое задание](docs/ТЗ_Библиотека.docx) · [Руководство по 1С](docs/06-user-guide.md) · [Исходники 1С](1c/README.md)
+- [Форматы CSV](data/schemas/README.md) · [Проверки 1С](docs/release/verification-1c.md) · [Архив отчётов](https://github.com/dizzy-go/project_library/raw/1fb46e6011017e0df9efc5f7cf4618123f65d2f2/docs/release/demo-2026-12-01/BiblioUchet-Reports.zip)
 - [Руководство по API и обмену](backend/README.md) · [Миграции](backend/migrations) · [Тесты](backend/tests)
 
 ## Команда

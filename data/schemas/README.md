@@ -27,4 +27,4 @@
 
 `T2/loans-invalid.csv` содержит восемь отрицательных примеров. Проверяется после T1 и предназначен для изолированной копии базы. В качестве обычной папки импорта T2 использовать нельзя, поскольку в ней только файл ошибок.
 
-`golden/overdue-detail.csv` содержит детальные строки просрочек, `golden/overdue.csv` — группировку по читателям, `golden/metrics.json` — свод. Сгенерируйте T1 и эталоны командой `python src/scripts/generate_data.py`. Для независимой сверки используйте `python src/scripts/validate_data.py --export ПУТЬ_К_CSV`.
+`golden/overdue-detail.csv` содержит детальные строки просрочек, `golden/overdue.csv` — группировку по читателям, `golden/metrics.json` — свод. Сгенерируйте T1 и эталоны командой `python data/scripts/generate_data.py`. Для независимой сверки используйте `python data/scripts/validate_data.py --export ПУТЬ_К_CSV`.

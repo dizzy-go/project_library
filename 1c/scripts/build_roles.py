@@ -2,7 +2,7 @@
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-root = Path(__file__).resolve().parents[2] / "src/1c/config"
+root = Path(__file__).resolve().parents[2] / "1c/config"
 configuration = root / "Configuration.xml"
 source = configuration.read_text(encoding="utf-8")
 header = source.splitlines()[1]

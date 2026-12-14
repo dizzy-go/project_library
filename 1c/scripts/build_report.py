@@ -8,7 +8,7 @@ ns = runpy.run_path(str(Path(__file__).with_name("build_metadata.py")))
 dest = ns["dest"]
 metadata, write, elem, props, uid = (ns[k] for k in ("metadata","write","elem","props","uid"))
 header = ns["header"]
-query = (root / "spec" / "report-query.txt").read_text(encoding="utf8").strip()
+query = (root / "1c" / "report-query.txt").read_text(encoding="utf8").strip()
 module = dest / "CommonModules/БиблиотечныеОперации/Ext/Module.bsl"
 text = module.read_text(encoding="utf-8")
 start = text.index('\tЗапрос = Новый Запрос(', text.index('Функция ДанныеПросрочек('))
