@@ -274,7 +274,7 @@
 			<Subsystem>Библиотека</Subsystem>
 		
 			<Report>Просрочки</Report>
-			<DataProcessor>ОбменCSV</DataProcessor>
+			<DataProcessor>ОбменCSV</DataProcessor><DataProcessor>БрониСайта</DataProcessor>
 		</ChildObjects>
 	</Configuration>
 </MetaDataObject>
