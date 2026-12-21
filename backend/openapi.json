@@ -1003,7 +1003,8 @@
                     "enum": [
                       "head",
                       "admin",
-                      "librarian"
+                      "librarian",
+                      "reader"
                     ]
                   },
                   "password": {
@@ -1013,6 +1014,10 @@
                   },
                   "is_active": {
                     "type": "boolean"
+                  },
+                  "reader_id": {
+                    "type": "string",
+                    "description": "Только для reader, обязательный существующий билет. Один аккаунт на билет."
                   }
                 },
                 "additionalProperties": false,
@@ -2376,6 +2381,290 @@
             }
           }
         }
+      }
+    },
+    "/catalog": {
+      "get": {
+        "summary": "Открытый каталог. available содержит коды свободных экземпляров",
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "udk": {
+                            "type": "string"
+                          },
+                          "year": {
+                            "type": "integer"
+                          },
+                          "copies": {
+                            "type": "integer"
+                          },
+                          "available": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      }
+    },
+    "/reservations": {
+      "get": {
+        "summary": "Читателю — своя история, библиотекарю и заведующему — открытые брони и выданные по ним книги",
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "reader_id": {
+                            "type": "string"
+                          },
+                          "book_code": {
+                            "type": "string"
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "loan_id": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "held",
+                              "issued",
+                              "cancelled",
+                              "expired",
+                              "returned"
+                            ]
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "fio": {
+                            "type": "string"
+                          },
+                          "due_date": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "return_date": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Читатель. Занять экземпляр на 48 часов",
+        "responses": {
+          "201": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "reader_id": {
+                      "type": "string"
+                    },
+                    "book_code": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "loan_id": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "held",
+                        "issued",
+                        "cancelled",
+                        "expired",
+                        "returned"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "book_code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "book_code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reservations/{id}/issue": {
+      "post": {
+        "summary": "Библиотекарь или заведующий. Выдать по номеру брони",
+        "responses": {
+          "201": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "loan_id": {
+                      "type": "integer"
+                    },
+                    "book_code": {
+                      "type": "string"
+                    },
+                    "reader_id": {
+                      "type": "string"
+                    },
+                    "due_date": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/reservations/{id}/cancel": {
+      "post": {
+        "summary": "Читатель отменяет свою бронь, библиотекарь или заведующий — любую активную",
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
       }
     }
   }

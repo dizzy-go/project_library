@@ -3,7 +3,7 @@ import express, {
   type Response,
   type ErrorRequestHandler,
 } from "express";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import cors from "cors";
 import { z } from "zod";
 import { pool, check, audit, Problem, today } from "./db.js";
@@ -18,6 +18,8 @@ export const app = express(),
 app.disable("x-powered-by");
 app.use(express.static("public"));
 app.get("/", (_, res) => {
+  if (process.env.VERCEL || existsSync("public/site/index.html"))
+    return res.redirect("/site/");
   res.type("html").send(`<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>БиблиоУчёт · REST API</title>

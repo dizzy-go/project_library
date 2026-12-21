@@ -162,13 +162,15 @@ export async function ingest(
       ).rows[0].max_active_loans;
       const valid: any[] = [];
       let skip = 0;
-      const held = new Set(
-        k === "loans"
-          ? (await c.query("select book_code from live_hold")).rows.map(
-              (x) => x.book_code,
-            )
-          : [],
-      );
+      const held = new Set<string>();
+      if (k === "loans") {
+        for (const h of (
+          await c.query("select book_code,reader_id from live_hold")
+        ).rows) {
+          held.add(h.book_code);
+          inc(h.reader_id);
+        }
+      }
       for (line = 2; line <= lines.length; line++) {
         let parts: string[];
         try {
