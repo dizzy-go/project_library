@@ -7,10 +7,16 @@ export async function refresh() {
     [today()],
   );
 }
-export async function operate(actor: number, body: unknown, id?: number) {
+export async function operate(
+  actor: number,
+  body: unknown,
+  id?: number,
+  reservationId?: number,
+) {
   const now = today();
   const operationTime = z.preprocess(
-    value => value === now || value === undefined ? localTime() : value, stamp
+    (value) => (value === now || value === undefined ? localTime() : value),
+    stamp,
   );
   const ret = id
     ? z
@@ -61,14 +67,32 @@ export async function operate(actor: number, body: unknown, id?: number) {
         "BOOK_ALREADY_ON_LOAN",
         "Книга уже выдана",
       );
+      const hold = (
+        await c.query(
+          "select id,reader_id from reservation where book_code=$1 and state='held' and expires_at>clock_timestamp() for update",
+          [b],
+        )
+      ).rows[0];
+      if (reservationId)
+        check(
+          hold?.id === reservationId && hold.reader_id === r,
+          "NOT_HELD",
+          "Бронь истекла или уже обработана",
+        );
+      else
+        check(
+          !hold,
+          "RESERVED",
+          "Экземпляр забронирован. Выдайте по номеру брони",
+        );
       const p = (await c.query("select * from policy_setting for share"))
         .rows[0];
       check(
         Number(
           (
             await c.query(
-              "select count(*) from loan where reader_id=$1 and return_date is null",
-              [r],
+              "select (select count(*) from loan where reader_id=$1 and return_date is null)+(select count(*) from live_hold where reader_id=$1 and id<>$2) as count",
+              [r, reservationId ?? 0],
             )
           ).rows[0].count,
         ) < p.max_active_loans,
@@ -100,6 +124,13 @@ select $1,$2,$3,$4::timestamp,d,case when d<$6::date then 'overdue' else 'active
           ],
         )
       ).rows[0];
+      if (reservationId) {
+        await c.query(
+          "update reservation set state='issued',loan_id=$1 where id=$2",
+          [row.loan_id, reservationId],
+        );
+        await audit(c, actor, "fulfill", "reservation/" + reservationId);
+      }
     } else {
       const old = (
         await c.query("select * from loan where loan_id=$1 for update", [id])

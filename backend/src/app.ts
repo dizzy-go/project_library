@@ -8,6 +8,7 @@ import cors from "cors";
 import { z } from "zod";
 import { pool, check, audit, Problem, today } from "./db.js";
 import { auth, signIn, logout, write } from "./users.js";
+import { reserve, cancel, catalogue, reservations } from "./reservations.js";
 import { refresh, operate } from "./loans.js";
 import { report } from "./reports.js";
 import { ingest, exchange, entities } from "./import.js";
@@ -15,6 +16,7 @@ import { card, list } from "./lists.js";
 export const app = express(),
   api = express.Router();
 app.disable("x-powered-by");
+app.use(express.static("public"));
 app.get("/", (_, res) => {
   res.type("html").send(`<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,6 +43,11 @@ app.get("/health", async (_, res) => {
 app.use(cors({ origin: process.env.WEB_ORIGIN || "http://localhost:5173" }));
 app.use("/api/v1", api);
 api.use(express.json({ limit: "64kb" }));
+api.use((_, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+api.get("/catalog", async (_, res) => res.json(await catalogue()));
 api.post("/auth/login", async (req, res) => res.json(await signIn(req.body)));
 api.use(async (req, res, next) => {
   const { sid, me } = await auth(req.headers.authorization);
@@ -71,6 +78,45 @@ api.get("/auth/me", (_, res) => res.json({ ...res.locals.me, today: today() }));
 api.post("/auth/logout", async (_, res) => {
   await logout(res.locals.id, res.locals.sid);
   res.sendStatus(204);
+});
+api.post("/reservations", allow("reserve"), async (req, res) =>
+  res
+    .status(201)
+    .json(await reserve(res.locals.id, res.locals.me.reader_id, req.body)),
+);
+api.get("/reservations", async (_, res) => {
+  const me = res.locals.me;
+  check(
+    me.reader_id || me.actions.includes("operate"),
+    "FORBIDDEN",
+    "Нет доступа",
+    403,
+  );
+  res.json(await reservations(me.reader_id ?? null));
+});
+api.post("/reservations/:id/cancel", async (req, res) => {
+  const me = res.locals.me;
+  check(
+    me.reader_id || me.actions.includes("operate"),
+    "FORBIDDEN",
+    "Нет доступа",
+    403,
+  );
+  res.json(
+    await cancel(me.user_id, me.reader_id ?? null, id.parse(req.params.id)),
+  );
+});
+api.use(allow("read"));
+api.post("/reservations/:id/issue", ops, async (req, res) => {
+  const rid = id.parse(req.params.id);
+  const row = (
+    await pool.query(
+      "select reader_id,book_code from reservation where id=$1",
+      [rid],
+    )
+  ).rows[0];
+  check(row, "NOT_FOUND", "Бронь не найдена", 404);
+  res.status(201).json(await operate(res.locals.id, row, undefined, rid));
 });
 for (const key of ["books", "readers", "loans", "audit", "users"] as const) {
   const restricted = key === "users" || key === "audit";

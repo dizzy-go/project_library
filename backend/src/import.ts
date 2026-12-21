@@ -162,6 +162,13 @@ export async function ingest(
       ).rows[0].max_active_loans;
       const valid: any[] = [];
       let skip = 0;
+      const held = new Set(
+        k === "loans"
+          ? (await c.query("select book_code from live_hold")).rows.map(
+              (x) => x.book_code,
+            )
+          : [],
+      );
       for (line = 2; line <= lines.length; line++) {
         let parts: string[];
         try {
@@ -237,6 +244,14 @@ export async function ingest(
               "reader_id",
               "Читатель отсутствует или заблокирован",
               "Проверьте справочник читателей",
+            );
+            continue;
+          }
+          if (!t && held.has(b)) {
+            fail(
+              "book_code",
+              "Экземпляр забронирован",
+              "Оформите выдачу через список броней",
             );
             continue;
           }

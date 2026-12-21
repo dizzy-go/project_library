@@ -1,0 +1,94 @@
+import { pool, check, tx, audit, code } from "./db.js";
+import { z } from "zod";
+
+// No reader identities or loan history in the public catalogue.
+export async function catalogue() {
+  const { rows } = await pool.query(`
+ select title,author,year,udk,min(b.book_code) as id,
+ count(*)::int as copies,
+ coalesce(array_agg(b.book_code order by b.book_code) filter(where b.status='available' and h.id is null),'{}') as available
+ from book b left join live_hold h using(book_code)
+ where b.status<>'written_off' group by title,author,year,udk order by min(b.book_code)`);
+  return { items: rows };
+}
+export async function reserve(actor: number, reader: string, body: unknown) {
+  const { book_code: b } = z.object({ book_code: code }).strict().parse(body);
+  return tx(actor, "reserve", async (c) => {
+    await c.query("select pg_advisory_xact_lock_shared(8082)");
+    const r = (
+      await c.query("select * from reader where reader_id=$1 for update", [
+        reader,
+      ])
+    ).rows[0];
+    check(r?.status === "active", "READER_BLOCKED", "Билет заблокирован", 403);
+    const book = (
+      await c.query("select * from book where book_code=$1 for update", [b])
+    ).rows[0];
+    check(book, "NOT_FOUND", "Экземпляр не найден", 404);
+    check(book.status === "available", "UNAVAILABLE", "Экземпляр недоступен");
+    await c.query(
+      "update reservation set state='expired' where book_code=$1 and state='held' and expires_at<=clock_timestamp()",
+      [b],
+    );
+    check(
+      !(await c.query("select 1 from live_hold where book_code=$1", [b]))
+        .rowCount,
+      "RESERVED",
+      "Экземпляр уже забронирован",
+    );
+    check(
+      !(
+        await c.query(
+          "select 1 from live_hold join book using(book_code) where reader_id=$1 and title=$2 and author=$3",
+          [reader, book.title, book.author],
+        )
+      ).rowCount,
+      "DUPLICATE_HOLD",
+      "У вас уже есть бронь на это произведение",
+    );
+    const p = (
+      await c.query("select max_active_loans from policy_setting for share")
+    ).rows[0];
+    const used = (
+      await c.query(
+        "select (select count(*) from live_hold where reader_id=$1)+(select count(*) from loan where reader_id=$1 and return_date is null) n",
+        [reader],
+      )
+    ).rows[0];
+    check(
+      +used.n < p.max_active_loans,
+      "LIMIT",
+      "Достигнут лимит выдач и броней",
+    );
+    const row = (
+      await c.query(
+        "insert into reservation(reader_id,book_code) values($1,$2) returning *",
+        [reader, b],
+      )
+    ).rows[0];
+    await audit(c, actor, "reserve", "reservation/" + row.id);
+    return row;
+  });
+}
+export async function reservations(reader: string | null) {
+  const { rows } = await pool.query(
+    `select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,l.due_date,l.return_date,
+ case when l.return_date is not null then 'returned' when h.state='held' and h.expires_at<=statement_timestamp() then 'expired' else h.state end as state
+ from reservation h join book b using(book_code) join reader r using(reader_id) left join loan l on l.loan_id=h.loan_id
+ where (h.reader_id=$1 or ($1 is null and ((h.state='held' and h.expires_at>statement_timestamp()) or (h.state='issued' and l.return_date is null))))
+ order by h.id desc`,
+    [reader],
+  );
+  return { items: rows };
+}
+export async function cancel(actor: number, reader: string | null, id: number) {
+  return tx(actor, "cancel", async (c) => {
+    const result = await c.query(
+      "update reservation set state='cancelled' where id=$1 and ($2::varchar is null or reader_id=$2) and state='held' and expires_at>clock_timestamp() returning id,state",
+      [id, reader],
+    );
+    check(result.rowCount, "NOT_HELD", "Нет доступной для отмены брони");
+    await audit(c, actor, "cancel", "reservation/" + id);
+    return result.rows[0];
+  });
+}

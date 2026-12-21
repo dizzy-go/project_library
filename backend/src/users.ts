@@ -10,16 +10,18 @@ async function hash(password: string, salt = randomBytes(16).toString("hex")) {
   );
 }
 const secret = () => z.string().min(32).parse(process.env.JWT_SECRET);
-const roles = z.enum(["admin", "head", "librarian"]);
+const roles = z.enum(["admin", "head", "librarian", "reader"]);
 const login = str(64).regex(/^[\p{L}\d_.-]+$/u);
 const account = z.object({
   login,
   full_name: str(),
   role: roles,
+  reader_id: str(24).optional(),
   password: z.string().min(10).max(128),
   is_active: z.boolean().optional(),
 });
 const actions = {
+  reader: ["reserve"],
   admin: ["read", "admin"],
   head: ["read", "operate", "report", "analytics"],
   librarian: ["read", "operate", "report"],
@@ -29,6 +31,7 @@ function profile(u: any) {
     user_id: u.user_id,
     login: u.login,
     role: u.role,
+    ...(u.reader_id ? { reader_id: u.reader_id } : {}),
     full_name: u.full_name,
     actions: actions[roles.parse(u.role)],
   };
@@ -76,7 +79,7 @@ export async function auth(header?: string) {
   check(sid, "UNAUTHORIZED", "Войдите в систему", 401);
   const u = (
     await pool.query(
-      "update sessions s set last_seen=clock_timestamp() from app_user u where s.id=$1 and s.user_id=u.user_id and u.is_active and last_seen>now()-interval '8 hours' returning u.user_id,u.login,u.full_name,u.role",
+      "update sessions s set last_seen=clock_timestamp() from app_user u where s.id=$1 and s.user_id=u.user_id and u.is_active and last_seen>now()-interval '8 hours' returning u.user_id,u.login,u.full_name,u.role,u.reader_id",
       [sid],
     )
   ).rows[0];
@@ -153,6 +156,50 @@ export async function write(
         "Сначала верните книгу",
       );
     }
+
+    if (key === "users") {
+      if (id) {
+        const prev = (
+          await c.query(
+            "select role from app_user where user_id=$1 for update",
+            [id],
+          )
+        ).rows[0];
+        check(
+          !data.reader_id &&
+            (!data.role ||
+              (data.role === "reader") === (prev?.role === "reader")),
+          "BAD_ROLE",
+          "Привязку билета менять нельзя",
+          422,
+        );
+      } else {
+        check(
+          (data.role === "reader") === !!data.reader_id,
+          "BAD_ROLE",
+          "Читателю требуется номер билета",
+          422,
+        );
+        if (data.reader_id)
+          check(
+            (
+              await c.query("select 1 from reader where reader_id=$1", [
+                data.reader_id,
+              ])
+            ).rowCount,
+            "NOT_FOUND",
+            "Билет не найден",
+            404,
+          );
+      }
+    }
+    if (key === "books" && id && data.status === "written_off")
+      check(
+        !(await c.query("select 1 from live_hold where book_code=$1", [id]))
+          .rowCount,
+        "RESERVED",
+        "Сначала отмените бронь",
+      );
     const fields = Object.keys(data),
       values = Object.values(data),
       params = fields.map((_, i) => "$" + (i + 1));

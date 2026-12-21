@@ -12,6 +12,7 @@ try {
       login,
       role,
       full_name,
+      ...(role === "reader" ? { reader_id: process.argv[6] } : {}),
       password: process.env.USER_PASSWORD,
     });
   else if (!cmd) {
