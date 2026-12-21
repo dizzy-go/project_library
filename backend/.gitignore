@@ -4,3 +4,7 @@ dist/
 .local/
 *.log
 *.dump
+.vercel/
+.env.*
+!.env.example
+public/openapi.json

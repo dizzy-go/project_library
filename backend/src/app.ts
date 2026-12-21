@@ -3,6 +3,7 @@ import express, {
   type Response,
   type ErrorRequestHandler,
 } from "express";
+import { readFileSync } from "node:fs";
 import cors from "cors";
 import { z } from "zod";
 import { pool, check, audit, Problem, today } from "./db.js";
@@ -14,6 +15,29 @@ import { card, list } from "./lists.js";
 export const app = express(),
   api = express.Router();
 app.disable("x-powered-by");
+app.get("/", (_, res) => {
+  res.type("html").send(`<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>БиблиоУчёт · REST API</title>
+<style>body{margin:12vh auto;padding:0 6%;max-width:680px;color:#143754;font:18px/1.6 system-ui}
+h1{font-size:clamp(34px,8vw,64px);margin:0}a{color:#196bb2}code{font-size:16px}</style>
+<main><b>REST API / v1</b><h1>БиблиоУчёт</h1>
+<p>Сервер библиотеки для поиска книг, оформления выдач и проверки просрочек.</p>
+<p>Для работы с данными войдите через <code>POST /api/v1/auth/login</code>.</p>
+<a href="/health">Проверить подключение к базе</a> · <a href="/openapi.json">Описание API</a></main></html>`);
+});
+app.get("/openapi.json", (_, res) => {
+  res.type("json").send(readFileSync("openapi.json", "utf8"));
+});
+app.get("/health", async (_, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    await pool.query("SELECT 1 FROM loan LIMIT 1");
+    res.json({ status: "ok" });
+  } catch {
+    res.status(503).json({ status: "unavailable" });
+  }
+});
 app.use(cors({ origin: process.env.WEB_ORIGIN || "http://localhost:5173" }));
 app.use("/api/v1", api);
 api.use(express.json({ limit: "64kb" }));
@@ -185,3 +209,4 @@ const handle: ErrorRequestHandler = async (e, req, res, _next) => {
     .json({ code: err.code, message: err.message, details: err.details });
 };
 app.use(handle);
+export default app;

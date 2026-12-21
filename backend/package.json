@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "deploy:vercel": "node -e \"const fs=require('node:fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('openapi.json','public/openapi.json')\" && npx vercel deploy --prod",
     "build": "tsc",
     "start": "node dist/main.js",
     "migrate": "node dist/main.js migrate",

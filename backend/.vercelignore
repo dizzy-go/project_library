@@ -1,0 +1,12 @@
+.env*
+.local/
+*.dump
+*.log
+*.ps1
+dist/
+tests/
+node_modules/
+mocks/
+*.sql
+*.yaml
+Dockerfile

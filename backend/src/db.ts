@@ -5,7 +5,10 @@ import { z } from "zod";
 if (!process.env.DATABASE_URL) throw Error("DATABASE_URL");
 pg.types.setTypeParser(1114, (x) => x.replace(" ", "T"));
 pg.types.setTypeParser(1082, (x) => x);
-export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+export const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  ...(process.env.VERCEL ? { max: 3, connectionTimeoutMillis: 10000 } : {}),
+});
 export const today = () =>
   process.env.DEMO === "true"
     ? "2026-12-01"
