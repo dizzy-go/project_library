@@ -1,5 +1,11 @@
 import { Bookmark, RefreshCw } from "lucide-react";
-import { catalog, reservations, bookUrl, type Reader } from "./reader";
+import {
+  catalog,
+  reservations,
+  bookUrl,
+  ticketKey,
+  type Reader,
+} from "./reader";
 import { Cover } from "./Cover";
 
 const labels = {
@@ -21,7 +27,7 @@ const date = (v: string) =>
 type ReservationsProps = Readonly<{ reader: Reader }>;
 export function Reservations({ reader }: ReservationsProps) {
   const { holds, me, books, notice, refresh, go, open, busy, error } = reader;
-  const loading = !holds && (me || sessionStorage.getItem("ticket"));
+  const loading = !holds && (me || sessionStorage.getItem(ticketKey));
   return (
     <section className="wrap reservations">
       <div className="heading">

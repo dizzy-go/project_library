@@ -10,4 +10,4 @@ mocks/
 *.sql
 *.yaml
 Dockerfile
-site/node_modules/
+Dockerfile.dockerignore

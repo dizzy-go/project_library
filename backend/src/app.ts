@@ -68,7 +68,14 @@ app.get("/health", async (_, res) => {
     res.status(503).json({ status: "unavailable" });
   }
 });
-app.use(cors({ origin: process.env.WEB_ORIGIN || "http://localhost:5173" }));
+app.use(
+  cors({
+    origin: [
+      process.env.WEB_ORIGIN || "http://localhost:5173",
+      ...(process.env.VERCEL ? ["https://dizzy-go.github.io"] : []),
+    ],
+  }),
+);
 app.use("/api/v1", api);
 api.use(express.json({ limit: "64kb" }));
 api.use((_, res, next) => {

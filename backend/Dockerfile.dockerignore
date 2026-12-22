@@ -1,0 +1,15 @@
+**
+!backend/package*.json
+!backend/openapi.json
+!backend/tsconfig.json
+!backend/src/**
+!backend/migrations/*.sql
+!backend/tests/**
+!frontend/package*.json
+!frontend/tsconfig.json
+!frontend/*.ts
+!frontend/*.tsx
+!frontend/*.svg
+!frontend/*.css
+!frontend/index.html
+!frontend/covers/*.jpg

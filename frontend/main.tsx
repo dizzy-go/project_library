@@ -9,7 +9,14 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useReader, home, catalog, reservations, bookUrl } from "./reader";
+import {
+  useReader,
+  home,
+  catalog,
+  reservations,
+  bookUrl,
+  isBookPath,
+} from "./reader";
 import { Home, BookPage, Missing } from "./Pages";
 import { Catalog } from "./Catalog";
 import { Reservations } from "./Reservations";
@@ -74,7 +81,7 @@ function Navigation({ path, active }: { path: string; active: number }) {
           aria-current={
             path === catalog
               ? "page"
-              : path.startsWith("/site/books/")
+              : isBookPath(path)
                 ? "location"
                 : undefined
           }
@@ -102,7 +109,7 @@ function App() {
     0;
   const { path, books } = reader;
   const isHome = path === home;
-  const detail = /^\/site\/books\/[^/]+$/.test(path);
+  const detail = isBookPath(path);
   const book = detail ? books?.find((b) => bookUrl(b) === path) : undefined;
   const title = isHome
     ? "Главная"
@@ -126,12 +133,10 @@ function App() {
       e.metaKey
     )
       return;
-    const link = (e.target as Element).closest<HTMLAnchorElement>(
-      "a[href^='/site/']",
-    );
-    if (link) {
+    const href = (e.target as Element).closest("a")?.getAttribute("href");
+    if (href?.startsWith(home)) {
       e.preventDefault();
-      go(link.pathname);
+      go(href);
     }
   }
   return (

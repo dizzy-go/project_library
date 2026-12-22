@@ -1,16 +1,16 @@
 FROM node:20-bookworm-slim
-WORKDIR /app
-COPY package*.json tsconfig.json ./
+WORKDIR /backend
+COPY backend/package*.json backend/tsconfig.json ./
 RUN npm ci --omit=optional --ignore-scripts
-COPY site/package*.json site/
-RUN npm ci --prefix site
-COPY site site
-RUN npm --prefix site run build
-COPY src src
-COPY openapi.json ./
+COPY frontend/package*.json ../frontend/
+RUN npm ci --prefix ../frontend
+COPY frontend ../frontend
+RUN npm --prefix ../frontend run build
+COPY backend/src src
+COPY backend/openapi.json ./
 # npm test recompiles the TypeScript sources as the unprivileged user.
 RUN npm run build && chown -R node:node dist
-COPY migrations migrations
-COPY tests tests
+COPY backend/migrations migrations
+COPY backend/tests tests
 USER node
 CMD ["node","dist/main.js"]

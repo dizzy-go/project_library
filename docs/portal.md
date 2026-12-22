@@ -101,7 +101,7 @@ React 18 + TypeScript → Express → PostgreSQL ← Express ← управля�
 
 ## Разработка
 
-Исходники интерфейса лежат в backend/site. Из backend выполните npm ci, npm run build и npm run site. Примените npm run migrate к целевой веб-базе перед запуском. Dockerfile собирает интерфейс автоматически. Для ручной публикации из привязанного каталога backend после проверки целевой базы и переменных служит npm run deploy:vercel. Сборка сайта попадает в public/site. Пароли, ключи JWT и файлы .env в Git не входят.
+Исходники интерфейса лежат в [frontend](../frontend/). Из backend выполните npm ci, npm run build и npm run site. Примените npm run migrate к целевой веб-базе перед запуском. Docker Compose собирает интерфейс автоматически из корня репозитория. Для ручной публикации из привязанного каталога backend после проверки целевой базы и переменных служит npm run deploy:vercel. Сборка сайта попадает в public/site. Пароли, ключи JWT и файлы .env в Git не входят.
 
 ## Что проверено 22 декабря 2026 года
 

@@ -24,22 +24,25 @@ export type Account = {
   role: string;
   full_name: string;
 };
-export const home = "/site/";
-export const catalog = "/site/catalog";
-export const reservations = "/site/reservations";
-export const bookUrl = (book: Book) =>
-  "/site/books/" + encodeURIComponent(book.id);
+// Static Pages cannot forward deep links to the Express router.
+const pages = import.meta.env.MODE === "pages";
+const api = pages ? "https://bibliouchet-api.vercel.app/api/v1/" : "/api/v1/";
+export const ticketKey = pages ? "project_library:ticket" : "ticket";
+export const home = pages ? "#/" : "/site/";
+export const catalog = home + "catalog";
+export const reservations = home + "reservations";
+export const bookPrefix = home + "books/";
+export const bookUrl = (book: Book) => bookPrefix + encodeURIComponent(book.id);
+const locationPath = () => (pages ? location.hash || home : location.pathname);
+export const isBookPath = (path: string) =>
+  path.startsWith(bookPrefix) && !path.slice(bookPrefix.length).includes("/");
 function currentPath() {
-  const path = location.pathname.replace(/\/$/, "");
-  if (path === "/site") return home;
-  if (/^\/site\/books\/[^/]+$/.test(path)) {
+  const path = locationPath().replace(/\/$/, "");
+  if (path === home.slice(0, -1)) return home;
+  if (isBookPath(path)) {
     try {
-      return (
-        "/site/books/" +
-        encodeURIComponent(
-          decodeURIComponent(path.slice("/site/books/".length)),
-        )
-      );
+      const id = decodeURIComponent(path.slice(bookPrefix.length));
+      return bookPrefix + encodeURIComponent(id);
     } catch {
       // An incomplete percent escape is an invalid book link.
       return path;
@@ -56,9 +59,9 @@ type Action =
 async function request<T = void>(
   path: string,
   body?: object,
-  token = sessionStorage.getItem("ticket"),
+  token = sessionStorage.getItem(ticketKey),
 ): Promise<T> {
-  const response = await fetch("/api/v1/" + path, {
+  const response = await fetch(api + path, {
     method: body ? "POST" : "GET",
     headers: {
       ...(token ? { Authorization: "Bearer " + token } : {}),
@@ -69,8 +72,8 @@ async function request<T = void>(
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && token === sessionStorage.getItem("ticket"))
-      sessionStorage.removeItem("ticket");
+    if (response.status === 401 && token === sessionStorage.getItem(ticketKey))
+      sessionStorage.removeItem(ticketKey);
     throw Error(data?.message || "Запрос не выполнен");
   }
   if (!data) throw Error("Библиотека временно недоступна");
@@ -113,11 +116,11 @@ export function useReader() {
       const catalog = await request<{ items: Book[] }>("catalog");
       if (n !== version.current) return;
       setBooks(catalog.items);
-      if (sessionStorage.getItem("ticket")) {
+      if (sessionStorage.getItem(ticketKey)) {
         const user = await request<Account>("auth/me");
         if (n !== version.current) return;
         if (user.role !== "reader") {
-          sessionStorage.removeItem("ticket");
+          sessionStorage.removeItem(ticketKey);
           throw Error(staffMessage);
         }
         const data = await request<{ items: Hold[] }>("reservations");
@@ -128,7 +131,7 @@ export function useReader() {
       setError("");
     } catch (e) {
       if (n !== version.current) return;
-      if (!sessionStorage.getItem("ticket")) {
+      if (!sessionStorage.getItem(ticketKey)) {
         clearAccount();
         setAction((a) =>
           a?.mode === "login" || a?.mode === "register" ? a : null,
@@ -153,7 +156,7 @@ export function useReader() {
     setAction(next);
   }
   function navigate(url: string) {
-    if (url !== location.pathname) {
+    if (url !== locationPath()) {
       history.replaceState({ top: window.scrollY }, "");
       history.pushState(null, "", url);
       setPath(currentPath());
@@ -179,7 +182,7 @@ export function useReader() {
   function go(url: string) {
     navigate(url);
     setNotice(null);
-    if (url === reservations && !me && !sessionStorage.getItem("ticket"))
+    if (url === reservations && !me && !sessionStorage.getItem(ticketKey))
       open({ mode: "login" });
     else void refresh();
   }
@@ -208,7 +211,7 @@ export function useReader() {
           throw Error(staffMessage);
         }
         version.current++;
-        sessionStorage.setItem("ticket", user.token);
+        sessionStorage.setItem(ticketKey, user.token);
         setMe(user);
         if (action.mode === "register" && !action.book) {
           navigate(reservations);
@@ -236,7 +239,7 @@ export function useReader() {
         open(null);
       }
     } catch (e) {
-      if (!sessionStorage.getItem("ticket")) {
+      if (!sessionStorage.getItem(ticketKey)) {
         clearAccount();
         if (action.mode !== "login" && action.mode !== "register")
           open({ mode: "login", book: current });
@@ -255,7 +258,7 @@ export function useReader() {
       setError(message(e));
     } finally {
       version.current++;
-      sessionStorage.removeItem("ticket");
+      sessionStorage.removeItem(ticketKey);
       clearAccount();
       if (mine) navigate(catalog);
       setBusy(false);
