@@ -1,0 +1,105 @@
+import { Bookmark, RefreshCw } from "lucide-react";
+import type { Reader } from "./reader";
+import { Cover } from "./Cover";
+
+const labels = {
+  held: "Ждёт вас",
+  cancelled: "Отменена",
+  issued: "На руках",
+  expired: "Истекла",
+  returned: "Возвращена",
+};
+const date = (v: string) =>
+  new Date(v).toLocaleString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Moscow",
+  });
+
+type ReservationsProps = Readonly<{ reader: Reader }>;
+export function Reservations({ reader }: ReservationsProps) {
+  const { holds, me, books, notice, refresh, go, open, busy, error } = reader;
+  const loading = !holds && (me || sessionStorage.getItem("ticket"));
+  return (
+    <section className="wrap reservations">
+      <div className="heading">
+        <h1>Мои брони</h1>
+        <button className="outline" onClick={refresh}>
+          <RefreshCw aria-hidden />
+          Обновить
+        </button>
+      </div>
+      {notice &&
+        holds?.some((h) => h.id === notice.id && h.state === notice.state) && (
+          <p className="notice" role="status">
+            Бронь №{notice.id}{" "}
+            {notice.state === "held"
+              ? "оформлена. Назовите номер библиотекарю при получении."
+              : "отменена."}
+          </p>
+        )}
+      {loading && !error && (
+        <p role="status" className="empty">
+          Загружаем брони…
+        </p>
+      )}
+      {!loading && !holds?.length && (
+        <div className="empty">
+          <Bookmark aria-hidden />
+          <h2>
+            {me ? "У вас пока нет броней" : "Войдите по читательскому билету"}
+          </h2>
+          <button className="primary" onClick={() => go(!me)}>
+            {me ? "Открыть каталог" : "Войти"}
+          </button>
+        </div>
+      )}
+      {holds?.map((h) => {
+        const book = books?.find(
+          (b) => b.title === h.title && b.author === h.author,
+        );
+        return (
+          <article className="row" key={h.id}>
+            {book && <Cover book={book} />}
+            <div className="record">
+              <small>
+                Бронь №{h.id} · Экземпляр {h.book_code}
+              </small>
+              <h2>{h.title}</h2>
+              <p>{h.author}</p>
+            </div>
+            <div className="status">
+              <strong
+                className={
+                  h.state === "held" || h.state === "issued" ? "stock" : ""
+                }
+              >
+                {labels[h.state]}
+              </strong>
+              {h.state === "held" && (
+                <p>Заберите до {date(h.expires_at)} (мск)</p>
+              )}
+              {h.state === "issued" && (
+                <p>
+                  Верните до{" "}
+                  {h.due_date.slice(0, 10).split("-").reverse().join(".")}
+                </p>
+              )}
+            </div>
+            {h.state === "held" && (
+              <button
+                disabled={busy}
+                className="outline"
+                onClick={() => open({ mode: "cancel", hold: h })}
+              >
+                Отменить бронь
+              </button>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  );
+}
