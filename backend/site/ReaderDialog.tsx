@@ -5,6 +5,8 @@ import { ReturnCalendar } from "./ReturnCalendar";
 import { Cover } from "./Cover";
 
 type ReaderDialogProps = Readonly<{ reader: Reader }>;
+const passwordHelp =
+  "6–25 символов без пробелов. Русские и латинские буквы, цифры и спецсимволы.";
 export function ReaderDialog({ reader }: ReaderDialogProps) {
   const {
     me,
@@ -94,10 +96,10 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                 <>
                   <p>
                     {selected
-                      ? "После регистрации вы сможете подтвердить бронь на книгу «" +
+                      ? "После регистрации подтвердите бронь на книгу «" +
                         selected.title +
                         "»."
-                      : "Создадим читательский билет и сразу откроем личный кабинет."}
+                      : "Читательский билет появится в разделе «Мои брони»."}
                   </p>
                   <label>
                     ФИО
@@ -154,21 +156,12 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                   minLength={registering ? 6 : undefined}
                   maxLength={registering ? 25 : 128}
                   pattern={registering ? "[!-~А-Яа-яЁё№]{6,25}" : undefined}
-                  title={
-                    registering
-                      ? "От 6 до 25 символов без пробелов. Используйте русские и латинские буквы, цифры или знаки клавиатуры."
-                      : undefined
-                  }
+                  title={registering ? passwordHelp : undefined}
                   aria-describedby={registering ? "password-help" : undefined}
                   required
                 />
               </label>
-              {registering && (
-                <small id="password-help">
-                  От 6 до 25 символов без пробелов. Подойдут русские и латинские
-                  буквы, цифры и знаки вроде !, @, # или №.
-                </small>
-              )}
+              {registering && <small id="password-help">{passwordHelp}</small>}
             </>
           ) : action.mode === "cancel" ? (
             <p>

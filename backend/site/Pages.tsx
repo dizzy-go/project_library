@@ -1,8 +1,11 @@
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   BookX,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
 } from "lucide-react";
 import { picturedEdition } from "./editions";
@@ -20,16 +23,73 @@ const evening = [
 ];
 
 function ReadingList({ books, title }: { books: Book[]; title: string }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const [previous, setPrevious] = useState(false);
+  const [next, setNext] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const measure = () => {
+      setPrevious(el.scrollLeft > 1);
+      setNext(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    el.addEventListener("scroll", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [books.length]);
+
+  function slide(direction: number) {
+    const el = strip.current;
+    if (!el || el.children.length < 2) return;
+    const first = el.children[0].getBoundingClientRect();
+    const second = el.children[1].getBoundingClientRect();
+    el.scrollBy({ left: direction * (second.left - first.left) });
+  }
+
   if (!books.length) return null;
+  const scrollable = previous || next;
   return (
-    <section className="reading wrap">
+    <section className="reading wrap" aria-label={title}>
       <div className="heading">
         <h2>{title}</h2>
-        <a className="text-link" href={catalog}>
-          Весь каталог <ArrowRight aria-hidden />
-        </a>
+        <div className={scrollable ? "reading-tools" : undefined}>
+          <a className="text-link" href={catalog}>
+            Весь каталог {!scrollable && <ArrowRight aria-hidden />}
+          </a>
+          {scrollable && (
+            <div className="shelf-controls">
+              <button
+                aria-controls={id}
+                aria-label="Предыдущая книга"
+                aria-disabled={!previous}
+                onClick={() => previous && slide(-1)}
+              >
+                <ChevronLeft aria-hidden />
+              </button>
+              <button
+                aria-controls={id}
+                aria-label="Следующая книга"
+                aria-disabled={!next}
+                onClick={() => next && slide(1)}
+              >
+                <ChevronRight aria-hidden />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-      <div className="strip">
+      <div
+        className={books.length <= 2 ? "strip compact" : "strip"}
+        ref={strip}
+        id={id}
+      >
         {books.map((book) => (
           <a href={bookUrl(book)} key={book.id}>
             <Cover book={book} />
@@ -58,9 +118,8 @@ export function Home({ reader }: { reader: Reader }) {
             библиотека
           </h1>
           <p>
-            В нашей библиотеке собрана русская классика от Радищева до
-            Булгакова. Выберите книгу на сайте и заберите её в библиотеке в
-            удобный день.
+            Русская классика от Радищева до Булгакова. Забронируйте книгу онлайн
+            и заберите её по читательскому билету.
           </p>
           <a className="cta" href={catalog}>
             Открыть каталог <ArrowRight aria-hidden />
@@ -82,22 +141,22 @@ export function Home({ reader }: { reader: Reader }) {
           <li>
             <h3>Оформите билет</h3>
             <p>
-              Зарегистрируйтесь на сайте. Электронный читательский билет
-              появится в разделе «Мои брони».
+              Зарегистрируйтесь на сайте. Электронный билет появится в разделе
+              «Мои брони».
             </p>
           </li>
           <li>
             <h3>Выберите дату возврата</h3>
             <p>
-              Отметьте день в календаре и подтвердите бронь. Она действует
-              по выбранную дату включительно.
+              Отметьте день в календаре и подтвердите бронь. Она действует до
+              конца выбранного дня.
             </p>
           </li>
           <li>
             <h3>Заберите книгу</h3>
             <p>
-              Покажите библиотекарю билет и назовите номер брони. Номер и дату
-              возврата вы найдёте в разделе «Мои брони».
+              Покажите библиотекарю билет и назовите номер брони из раздела «Мои
+              брони».
             </p>
           </li>
         </ol>
@@ -155,13 +214,15 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
                     ? "В наличии · " + available + " из " + book.copies
                     : "Все экземпляры заняты"}
                 </strong>
-                <small>Дату возврата можно выбрать на 30 дней вперёд</small>
+                {available > 0 && !reader.reserved(book) && (
+                  <small>Выберите дату возврата в пределах 30 дней</small>
+                )}
               </div>
               <ReserveButton reader={reader} book={book} />
             </div>
             {edition && (
               <p className="edition-credit">
-                У библиотечного экземпляра обложка может отличаться.{" "}
+                Обложка экземпляра может отличаться.{" "}
                 <a
                   href={edition.source}
                   target="_blank"
@@ -179,7 +240,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
           </div>
         </article>
       </div>
-      <ReadingList books={related} title="Ещё у автора" />
+      <ReadingList key={book.id} books={related} title="Ещё у автора" />
     </>
   );
 }

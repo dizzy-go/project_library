@@ -195,10 +195,6 @@ nav b {
   border-radius: var(--radius);
   color: var(--muted);
 }
-.search .lucide {
-  width: 22px;
-  height: 22px;
-}
 .search input {
   min-width: 0;
   flex: 1;
@@ -209,8 +205,10 @@ nav b {
   color: var(--ink);
   font-size: 1.0625rem;
 }
-.search input::placeholder {
+.search input::placeholder,
+form input::placeholder {
   color: var(--muted);
+  opacity: 1;
 }
 .search button,
 .close {
@@ -387,7 +385,7 @@ small {
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 3px 4px #11192f26);
+  filter: drop-shadow(0 2px 3px #15181e26);
 }
 .illustrated {
   aspect-ratio: 4 / 5;
@@ -489,6 +487,7 @@ small {
 }
 .row h2 {
   font-size: 1.5rem;
+  font-weight: 600;
   margin-top: 4px;
 }
 .row button {
@@ -880,7 +879,10 @@ form .primary {
     padding-top: 20px;
   }
   .shelf .cover {
-    width: 36%;
+    width: min(30%, 104px);
+  }
+  .shelf .printed img {
+    object-position: center top;
   }
   .details {
     margin: 0;
@@ -920,6 +922,9 @@ form .primary {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .strip {
+    scroll-behavior: smooth;
+  }
   button {
     transition:
       background-color 0.15s ease-out,
@@ -949,9 +954,9 @@ a.primary,
 .cta {
   background: var(--blue);
   color: white;
-  padding: 0 22px;
-  min-height: 50px;
-  gap: 14px;
+  padding: 0 24px;
+  min-height: 52px;
+  gap: 12px;
 }
 a.primary:hover {
   background: var(--night);
@@ -1011,9 +1016,36 @@ a.primary:hover {
   flex-wrap: wrap;
   margin-bottom: 20px;
 }
+.reading-tools,
+.shelf-controls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.shelf-controls {
+  gap: 8px;
+}
+.reading-tools a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.shelf-controls button {
+  width: 44px;
+  color: var(--blue);
+  border: 1px solid #abb6ca;
+}
+.shelf-controls [aria-disabled="true"] {
+  color: #8994a6;
+  border-color: var(--line);
+  cursor: default;
+}
+.shelf-controls [aria-disabled="false"]:hover {
+  background: #edf1f8;
+}
 .reading h2,
 .guide h2 {
   font-size: clamp(1.75rem, 2.7vw, 2.375rem);
+  font-weight: 600;
 }
 .strip {
   display: grid;
@@ -1025,11 +1057,30 @@ a.primary:hover {
 }
 .strip h3 {
   margin-top: 16px;
+  text-wrap: balance;
 }
 .strip p {
   color: var(--muted);
   font-size: 0.9375rem;
   margin-top: 4px;
+}
+@media (min-width: 761px) {
+  .strip.compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strip.compact a {
+    display: grid;
+    grid-template-columns: clamp(88px, 9vw, 128px) 1fr;
+    grid-template-rows: 1fr 1fr;
+    column-gap: 20px;
+  }
+  .strip.compact .cover {
+    grid-row: span 2;
+  }
+  .strip.compact h3 {
+    align-self: end;
+    margin: 0;
+  }
 }
 .guide {
   margin-top: 52px;
@@ -1095,7 +1146,7 @@ a.primary:hover {
   position: relative;
 }
 .back {
-  margin: 22px 0;
+  margin: 20px 0;
   color: var(--muted);
 }
 .book-page {
@@ -1118,7 +1169,7 @@ a.primary:hover {
 }
 .display-cover .printed img {
   object-position: center;
-  filter: drop-shadow(0 10px 12px #19254240);
+  filter: drop-shadow(0 6px 8px #15181e30);
 }
 .display-cover .illustrated {
   box-shadow:
@@ -1149,13 +1200,13 @@ a.primary:hover {
 .byline {
   font-size: 1.375rem;
   color: var(--muted);
-  margin: 12px 0 26px;
+  margin: 12px 0 24px;
 }
 .book-info dl {
   display: flex;
   gap: 20px clamp(24px, 4vw, 60px);
   flex-wrap: wrap;
-  padding: 18px 0;
+  padding: 16px 0;
   margin: 0 0 24px;
   border-block: 1px solid var(--line);
 }
@@ -1164,12 +1215,13 @@ a.primary:hover {
   color: var(--muted);
 }
 .book-info dd {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   font-weight: 600;
 }
 .book-info h2 {
   font-size: 1.5rem;
-  margin-bottom: 10px;
+  font-weight: 600;
+  margin-bottom: 8px;
 }
 .synopsis {
   line-height: 1.65;
@@ -1247,16 +1299,23 @@ a.primary:hover {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  .strip {
-    display: flex;
+  .strip:not(.compact) {
+    --visible: 4;
+    --space: 20px;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc(
+      (100% + var(--space)) / var(--visible) - var(--space)
+    );
+    gap: var(--space);
     overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 6px;
-    padding: 8px 6px 16px;
-    margin: -8px -6px -16px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    scroll-padding-inline: 8px;
+    padding: 8px;
+    margin: -8px;
   }
   .strip a {
-    flex: 0 0 25%;
     scroll-snap-align: start;
   }
   .strip h3 {
@@ -1283,9 +1342,8 @@ a.primary:hover {
   .hero p {
     width: 52%;
   }
-  .bar,
-  nav {
-    gap: 16px;
+  .bar {
+    gap: 32px;
   }
 }
 @media (max-width: 760px) {
@@ -1308,7 +1366,7 @@ a.primary:hover {
   .hero p {
     width: auto;
     max-width: 48ch;
-    margin: 14px 0 20px;
+    margin: 16px 0 20px;
   }
   .reading,
   .guide {
@@ -1318,29 +1376,31 @@ a.primary:hover {
     margin-top: 36px;
   }
   .reading .heading {
-    align-items: baseline;
-    margin-bottom: 14px;
-    gap: 0 12px;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 8px 12px;
   }
   .reading .text-link {
     font-size: 0.9375rem;
   }
-  .strip {
-    gap: 18px;
+  .strip:not(.compact) {
+    --visible: 3;
+    --space: 16px;
   }
-  .strip a {
-    flex-basis: 30%;
+  .strip.compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
   .catalog-banner .wrap {
     display: block;
-    padding-block: 22px 24px;
+    padding-block: 20px 24px;
   }
   .catalog-banner h1 {
     font-size: 2.25rem;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .back {
-    margin: 10px 0;
+    margin: 12px 0;
   }
   .book-page {
     grid-template-columns: min(34%, 170px) minmax(0, 1fr);
@@ -1369,20 +1429,27 @@ a.primary:hover {
   .book-info dl {
     justify-content: space-between;
     gap: 12px;
-    padding: 14px 0;
-    margin: 24px 0 18px;
+    padding: 16px 0;
+    margin: 24px 0 20px;
   }
   .byline {
     font-size: 1rem;
-    margin: 10px 0 0;
+    margin: 8px 0 0;
   }
   .synopsis {
     font-size: 1rem;
   }
 }
 @media (max-width: 560px) {
-  .strip a {
-    flex-basis: 43%;
+  .strip:not(.compact) {
+    --visible: 2;
+  }
+  .reading-tools {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .reading h2 {
+    font-size: clamp(1.5rem, 7vw, 1.75rem);
   }
   .pickup .reserve {
     width: 100%;
