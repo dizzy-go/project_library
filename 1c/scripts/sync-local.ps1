@@ -55,11 +55,14 @@ function Start-LocalExchange {
     $script:stage='1c'
     [IO.File]::WriteAllText($inputPath,$text,$utf8)
     $arguments='ENTERPRISE /F "{0}" /C "library-sync={1}" /DisableStartupDialogs /DisableStartupMessages /DisableSplash' -f $Base,$work
-    $process=Start-Process -FilePath $Platform -ArgumentList $arguments -WindowStyle Hidden -PassThru
-    try {
-        if (!$process.WaitForExit(120000)) { $process.Kill(); throw 'Timeout' }
-        if ($process.ExitCode -ne 0 -or !(Test-Path $outputPath)) { throw 'No confirmation' }
-    } finally { $process.Dispose() }
+    $hostPath=Join-Path $PSScriptRoot 'SyncHost.exe'
+    if (Test-Path -LiteralPath $hostPath) {
+        [void][Reflection.Assembly]::LoadFrom($hostPath)
+    } else {
+        # Manual run from the source tree, without installing a scheduled task.
+        Add-Type -Path (Join-Path $PSScriptRoot 'SyncHost.cs')
+    }
+    if ([SyncHost]::Import($Platform,$arguments) -ne 0 -or !(Test-Path $outputPath)) { throw 'No confirmation' }
     $message=[IO.File]::ReadAllText($outputPath).Trim()
     if (!$message.StartsWith('OK ')) {
         if ($message -eq 'CONFLICT') { $script:stage='conflict' }

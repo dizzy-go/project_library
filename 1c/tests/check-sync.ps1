@@ -1,6 +1,7 @@
 #requires -Version 7.2
 param([string]$Platform="C:\Program Files (x86)\1cv8t\8.5.1.1150\bin\1cv8t.exe")
 $ErrorActionPreference='Stop'
+Add-Type -Path "$PSScriptRoot/../scripts/SyncHost.cs"
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $dump=(Resolve-Path "$root/docs/release/portal/BiblioUchet-Portal.dt").Path
 $work=(New-Item -ItemType Directory "$root/build/sync-test-$([guid]::NewGuid())").FullName
@@ -34,7 +35,8 @@ $packet=@{
 function Test-BackgroundExchange([string]$Step,[int]$Readers,[int]$Changes) {
     $folder=(New-Item -ItemType Directory "$work/$Step").FullName
     $packet | ConvertTo-Json -Depth 5 -Compress | Set-Content "$folder/snapshot.json" -Encoding utf8
-    Invoke-SyncTestStep $Step "ENTERPRISE /F `"$base`" /C `"library-sync=$folder`""
+    $options='ENTERPRISE /F "{0}" /C "library-sync={1}" /DisableStartupDialogs /DisableStartupMessages /DisableSplash' -f $base,$folder
+    if ([SyncHost]::Import($Platform,$options) -ne 0) { throw "Ошибка фонового сеанса 1С на шаге $Step." }
     $result=Get-Content "$folder/result.txt" -Raw -Encoding utf8
     if (!$result.Contains("Добавлено читателей: $Readers. Обновлено выдач: $Changes.")) { throw $result }
 }

@@ -9,14 +9,23 @@ $ErrorActionPreference='Stop'
 $name='BiblioUchet-LocalSync'
 $work=Join-Path $env:LOCALAPPDATA 'BibliouchetPortal\AutoSync'
 $worker=Join-Path $work 'sync-local.ps1'
-$hostPath="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$hostPath=Join-Path $work 'SyncHost.exe'
+$legacyHost="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $current=Get-ScheduledTask -TaskPath '\' -TaskName $name -ErrorAction SilentlyContinue
 if ($current) {
-    if ($current.Actions.Count -ne 1 -or $current.Actions[0].Execute -ne $hostPath -or
-        !$current.Actions[0].Arguments.Contains(' -File "'+$worker+'" ')) {
+    $action=$current.Actions[0]
+    $legacy=$action.Execute -eq $legacyHost -and $action.Arguments.Contains(' -File "'+$worker+'" ')
+    if ($current.Actions.Count -ne 1 -or (!$legacy -and $action.Execute -ne $hostPath)) {
         throw 'Имя задания уже занято другой программой.'
     }
     if ($current.State -eq 'Running') { throw 'Дождитесь завершения текущего обмена.' }
+    # Keep the existing local database and platform when upgrading in place.
+    $pattern=if ($legacy) { ' -Base "([^"]+)" -Platform "([^"]+)" -Docker "[^"]+"$' } else { '^"([^"]+)" "([^"]+)" "[^"]+"$' }
+    if (!$Remove) {
+        if ($action.Arguments -notmatch $pattern) { throw 'Не удалось определить пути существующего задания.' }
+        if (!$PSBoundParameters.ContainsKey('Base')) { $Base=$Matches[1] }
+        if (!$PSBoundParameters.ContainsKey('Platform')) { $Platform=$Matches[2] }
+    }
 }
 if ($Remove) {
     if ($current) { Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false }
@@ -28,8 +37,11 @@ $Platform=(Resolve-Path -LiteralPath $Platform).Path
 $docker=(Get-Command docker.exe -CommandType Application | Select-Object -First 1).Source
 if (!(Test-Path -LiteralPath (Join-Path $Base '1Cv8.1CD'))) { throw 'Укажите каталог локальной файловой базы 1С.' }
 New-Item $work -ItemType Directory -Force | Out-Null
+$compiler=Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
+& $compiler /nologo /target:winexe "/out:$hostPath" "$PSScriptRoot\scripts\SyncHost.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать программу фонового запуска обмена.' }
 Copy-Item -LiteralPath "$PSScriptRoot/scripts/sync-local.ps1" -Destination $worker
-$arguments='-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File "{0}" -Work "{1}" -Base "{2}" -Platform "{3}" -Docker "{4}"' -f $worker,$work,$Base,$Platform,$docker
+$arguments='"{0}" "{1}" "{2}"' -f $Base,$Platform,$docker
 $action=New-ScheduledTaskAction -Execute $hostPath -Argument $arguments
 $trigger=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
 $principal=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
