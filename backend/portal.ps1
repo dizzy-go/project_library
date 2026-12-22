@@ -33,8 +33,9 @@ try{
  if($Build){Invoke-PortalCompose build api}
  if($Test){Invoke-PortalCompose run --rm -T api npm test;Invoke-PortalCompose run --rm -T api node tests/reservations.mjs;return}
  Invoke-PortalCompose run --rm -T api npm run migrate
- $n=Invoke-PortalCompose exec -T db psql -U biblio -d biblioweb -Atc 'select count(*) from loan'
- if($n -eq '0'){Invoke-PortalCompose run --rm -T api npm run demo}
+ # Нулевая история выдач допустима и в заполненной библиотеке.
+ $empty=Invoke-PortalCompose exec -T db psql -U biblio -d biblioweb -Atc 'select not exists(select 1 from book) and not exists(select 1 from reader)'
+ if($empty -eq 't'){Invoke-PortalCompose run --rm -T api npm run demo}
  foreach($role in 'reader','librarian'){
   $n=Invoke-PortalCompose exec -T db psql -U biblio -d biblioweb -Atc "select count(*) from app_user where login='$role'"
   if($n -eq '0'){
