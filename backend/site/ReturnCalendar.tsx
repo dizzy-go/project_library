@@ -19,7 +19,6 @@ const monthName = new Intl.DateTimeFormat("ru-RU", {
   timeZone: "UTC",
 });
 const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-const plural = new Intl.PluralRules("ru");
 
 export function ReturnCalendar() {
   const [now, setNow] = useState(Date.now);
@@ -27,7 +26,6 @@ export function ReturnCalendar() {
   const last = today + 30 * day;
   const [selected, setSelected] = useState(today);
   const [cursor, setCursor] = useState(today);
-  const [days, setDays] = useState(2);
   const grid = useRef<HTMLDivElement>(null);
   const due = Math.max(today, selected);
   const focus = Math.max(today, cursor);
@@ -36,15 +34,6 @@ export function ReturnCalendar() {
   const offset = (month.getUTCDay() + 6) % 7;
   const next = month.setUTCMonth(month.getUTCMonth() + 1);
   const count = (next - start) / day;
-  const distance = (due - today) / day;
-  const pickup = Math.min(days, Math.max(1, distance));
-  const deadline = new Date(now + pickup * day).toLocaleString("ru-RU", {
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Moscow",
-  });
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
@@ -143,34 +132,6 @@ export function ReturnCalendar() {
           Сегодня
         </button>
       </div>
-      {distance > 1 ? (
-        <label className="pickup-days">
-          Срок брони
-          <select
-            name="days"
-            value={pickup}
-            onChange={(e) => setDays(Number(e.target.value))}
-          >
-            {Array.from({ length: distance }, (_, index) => {
-              const n = index + 1;
-              const unit = plural.select(n);
-              return (
-                <option key={n} value={n}>
-                  {n}{" "}
-                  {unit === "one" ? "день" : unit === "few" ? "дня" : "дней"}
-                </option>
-              );
-            })}
-          </select>
-        </label>
-      ) : (
-        <input type="hidden" name="days" value={pickup} />
-      )}
-      <p className="pickup-note" aria-live="polite">
-        {distance === 0
-          ? "Заберите и верните книгу сегодня."
-          : "Заберите книгу до " + deadline + " (мск)."}
-      </p>
     </section>
   );
 }

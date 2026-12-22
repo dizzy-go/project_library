@@ -19,7 +19,7 @@ export async function reserve(actor: number, reader: string, body: unknown) {
   } = z
     .object({
       book_code: code,
-      days: z.number().int().min(1).max(30).default(2),
+      days: z.number().int().min(1).max(30).optional(),
       due_date: date.optional(),
     })
     .strict()
@@ -71,6 +71,9 @@ export async function reserve(actor: number, reader: string, body: unknown) {
       "LIMIT",
       "Достигнут лимит выдач и броней",
     );
+    // The site sends only due_date. Legacy clients without a date get 48 hours.
+    // PostgreSQL LEAST ignores NULL when just one deadline is supplied.
+    const pickupDays = days ?? (due_date ? null : 2);
     const row = (
       await c.query(
         `insert into reservation(reader_id,book_code,expires_at,requested_due_date)
@@ -79,7 +82,13 @@ export async function reserve(actor: number, reader: string, body: unknown) {
          from (select (now() at time zone $5)::date as today) calendar
          where $4::date is null or $4::date between today and today+30
          returning *`,
-        [reader, b, days, due_date, process.env.LIBRARY_TZ || "Europe/Moscow"],
+        [
+          reader,
+          b,
+          pickupDays,
+          due_date,
+          process.env.LIBRARY_TZ || "Europe/Moscow",
+        ],
       )
     ).rows[0];
     check(

@@ -222,7 +222,6 @@ export function useReader() {
         const form = new FormData(event.currentTarget);
         const h = await request<{ id: number }>("reservations", {
           book_code: current.available[0],
-          days: Number(form.get("days")),
           due_date: form.get("due_date"),
         });
         setNotice({ id: h.id, state: "held" });

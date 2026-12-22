@@ -588,8 +588,7 @@ form select {
 }
 .return-line,
 .month,
-.calendar-bottom,
-.pickup-days {
+.calendar-bottom {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -656,20 +655,6 @@ form select {
   min-height: 38px;
   padding-inline: 8px;
   color: var(--blue);
-}
-.pickup-days {
-  margin-top: 10px;
-}
-.pickup-days select {
-  width: auto;
-  min-width: 122px;
-  margin: 0;
-  padding: 7px 10px;
-}
-.pickup-note {
-  font-size: 0.9375rem;
-  color: var(--muted);
-  margin-top: 10px;
 }
 form .primary {
   margin-top: 24px;

@@ -87,16 +87,13 @@ export function Reservations({ reader }: ReservationsProps) {
               >
                 {labels[h.state]}
               </strong>
-              {h.state === "held" && (
-                <p>
-                  {h.requested_due_date &&
+              {h.state === "held" &&
+                (!h.requested_due_date ||
                   new Date(h.expires_at).toLocaleDateString("sv-SE", {
                     timeZone: "Europe/Moscow",
-                  }) > h.requested_due_date
-                    ? "Заберите и верните книгу сегодня."
-                    : "Заберите до " + date(h.expires_at) + " (мск)"}
-                </p>
-              )}
+                  }) <= h.requested_due_date) && (
+                  <p>Заберите до {date(h.expires_at)} (мск)</p>
+                )}
               {h.state === "held" && h.requested_due_date && (
                 <p>
                   Дата возврата —{" "}

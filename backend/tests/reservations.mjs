@@ -232,10 +232,11 @@ await isolated(async () => {
     const hold = await call(
       "reservations",
       account.token,
-      { book_code: "j", days: 30, due_date: day(30) },
+      { book_code: "j", due_date: day(30) },
       201,
     );
-    checkDuration(hold, 30);
+    assert.equal(localDate.format(Date.parse(hold.expires_at) - 1), day(30));
+    assert.equal(localDate.format(Date.parse(hold.expires_at)), day(31));
     assert.equal(
       (await call("reservations", account.token)).items[0].requested_due_date,
       day(30),
