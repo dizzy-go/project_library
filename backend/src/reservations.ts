@@ -70,6 +70,16 @@ export async function reserve(actor: number, reader: string, body: unknown) {
     return row;
   });
 }
+// A replayable snapshot also includes returns that have left the staff queue.
+export async function reservationLoans() {
+  const { rows } = await pool.query(`
+    select h.id as reservation_id, l.external_loan_id, l.reader_id, l.book_code,
+           l.issue_date, l.due_date, l.return_date
+    from reservation h join loan l on l.loan_id=h.loan_id
+    where h.state='issued'
+    order by l.issue_date,l.loan_id`);
+  return { items: rows };
+}
 export async function reservations(reader: string | null) {
   const { rows } = await pool.query(
     `select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,l.due_date,l.return_date,

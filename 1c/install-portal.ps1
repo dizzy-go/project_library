@@ -1,11 +1,12 @@
 #requires -Version 7.2
-param([string]$Platform="C:\Program Files (x86)\1cv8t\8.5.1.1150\bin\1cv8t.exe")
+param([switch]$Local, [string]$Platform="C:\Program Files (x86)\1cv8t\8.5.1.1150\bin\1cv8t.exe")
 $ErrorActionPreference="Stop"
 $root=Join-Path $env:LOCALAPPDATA 'BibliouchetPortal'
-$base=Join-Path $root 'Online1C'
+$folder=if($Local){'Sync1CDocker'}else{'Sync1C'}
+$base=Join-Path $root $folder
 $list=Join-Path $env:APPDATA '1C\1CEStartt\ibases.v8i'
 $release=(Resolve-Path "$PSScriptRoot/../docs/release/portal/BiblioUchet-Portal.dt").Path
-$name='БиблиоУчёт — брони сайта'
+$name=if($Local){'БиблиоУчёт — синхронизация Docker'}else{'БиблиоУчёт — синхронизация'}
 if(!(Test-Path $Platform)){throw "Укажите путь к 1cv8t.exe параметром -Platform"}
 if(Get-Process 1cv8st -ErrorAction SilentlyContinue){throw 'Закройте окно выбора базы учебной 1С и повторите запуск.'}
 New-Item $root -ItemType Directory -Force | Out-Null
@@ -18,9 +19,9 @@ if(!(Test-Path $base)){
  $temp=Join-Path $root ('restore-'+[guid]::NewGuid())
  Invoke-Portal1C 'create' "CREATEINFOBASE File=`"$temp`""
  Invoke-Portal1C 'restore' "DESIGNER /F `"$temp`" /RestoreIB `"$release`""
- Rename-Item -LiteralPath $temp -NewName 'Online1C'
+ Rename-Item -LiteralPath $temp -NewName $folder
 }
-if(!(Test-Path "$base/1Cv8.1CD")){throw 'Проверьте папку Online1C'}
+if(!(Test-Path "$base/1Cv8.1CD")){throw "Проверьте папку $base"}
 New-Item (Split-Path $list) -ItemType Directory -Force|Out-Null
 $old=''
 if(Test-Path $list){

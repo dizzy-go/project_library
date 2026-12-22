@@ -8,7 +8,13 @@ import cors from "cors";
 import { z } from "zod";
 import { pool, check, audit, Problem, today } from "./db.js";
 import { auth, signIn, logout, write } from "./users.js";
-import { reserve, cancel, catalogue, reservations } from "./reservations.js";
+import {
+  reserve,
+  cancel,
+  catalogue,
+  reservations,
+  reservationLoans,
+} from "./reservations.js";
 import { refresh, operate } from "./loans.js";
 import { report } from "./reports.js";
 import { ingest, exchange, entities } from "./import.js";
@@ -109,6 +115,9 @@ api.post("/reservations/:id/cancel", async (req, res) => {
   );
 });
 api.use(allow("read"));
+api.get("/sync/reservation-loans", ops, async (_, res) => {
+  res.json(await reservationLoans());
+});
 api.post("/reservations/:id/issue", ops, async (req, res) => {
   const rid = id.parse(req.params.id);
   const row = (

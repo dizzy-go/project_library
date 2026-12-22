@@ -2666,6 +2666,72 @@
           }
         ]
       }
+    },
+    "/sync/reservation-loans": {
+      "get": {
+        "summary": "Синхронизация выдач по броням с 1С",
+        "description": "Библиотекарь и заведующий. Полная история выданных броней, включая возвраты, по дате и ID выдачи. Ключ повторной загрузки — external_loan_id. Даты локальные.",
+        "responses": {
+          "200": {
+            "description": "Снимок для повторной загрузки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "reservation_id",
+                          "external_loan_id",
+                          "reader_id",
+                          "book_code",
+                          "issue_date",
+                          "due_date",
+                          "return_date"
+                        ],
+                        "properties": {
+                          "reservation_id": {
+                            "type": "integer"
+                          },
+                          "external_loan_id": {
+                            "type": "string",
+                            "pattern": "^W[0-9a-f]{22}$"
+                          },
+                          "reader_id": {
+                            "type": "string"
+                          },
+                          "book_code": {
+                            "type": "string"
+                          },
+                          "issue_date": {
+                            "type": "string"
+                          },
+                          "due_date": {
+                            "type": "string"
+                          },
+                          "return_date": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   }
 }

@@ -63,10 +63,21 @@ await isolated(async () => {
     await call(path + "/issue", owner, {}, 403);
     await call("reservations", owner, { book_code: "j" }, 409);
     await call("loans", staff, { reader_id: "b", book_code: "i" }, 409);
+    const sync = "sync/reservation-loans";
+    await call(sync, owner, undefined, 403);
+    assert.deepEqual((await call(sync, staff)).items, []);
     const issue = await call(path + "/issue", staff, {}, 201);
+    const snapshot = (await call(sync, staff)).items;
+    assert.equal(snapshot.length, 1);
+    assert.equal(snapshot[0].external_loan_id, issue.external_loan_id);
+    assert.equal(snapshot[0].reservation_id, pair[idx].id);
+    assert.equal(snapshot[0].return_date, null);
     await call(path + "/issue", staff, {}, 409);
     assert.equal((await call("reservations", owner)).items[0].state, "issued");
-    await call("loans/" + issue.loan_id + "/return", staff, {});
+    const back = await call("loans/" + issue.loan_id + "/return", staff, {});
+    const closed = [{ ...snapshot[0], return_date: back.return_date }];
+    assert.deepEqual((await call(sync, staff)).items, closed);
+    assert.deepEqual((await call(sync, staff)).items, closed);
     assert.equal(
       (await call("reservations", owner)).items[0].state,
       "returned",

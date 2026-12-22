@@ -13,6 +13,8 @@
 <field xsi:type="DataSetFieldField"><dataPath>НомерВыдачи</dataPath><field>НомерВыдачи</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Номер выдачи</v8:content></v8:item></title></field>
 <field xsi:type="DataSetFieldField"><dataPath>ДатаВыдачи</dataPath><field>ДатаВыдачи</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Дата выдачи</v8:content></v8:item></title></field>
 <field xsi:type="DataSetFieldField"><dataPath>СрокВозврата</dataPath><field>СрокВозврата</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Срок возврата</v8:content></v8:item></title></field>
+<field xsi:type="DataSetFieldField"><dataPath>БроньСайта</dataPath><field>БроньСайта</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Бронь сайта</v8:content></v8:item></title></field>
+<field xsi:type="DataSetFieldField"><dataPath>ДатаВозврата</dataPath><field>ДатаВозврата</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Дата возврата</v8:content></v8:item></title></field>
 <field xsi:type="DataSetFieldField"><dataPath>Активная</dataPath><field>Активная</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Активная выдача</v8:content></v8:item></title></field>
 <field xsi:type="DataSetFieldField"><dataPath>РазностьДней</dataPath><field>РазностьДней</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Дней просрочки</v8:content></v8:item></title></field>
 <field xsi:type="DataSetFieldField"><dataPath>Статус</dataPath><field>Статус</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Статус</v8:content></v8:item></title></field>
@@ -26,12 +28,16 @@
     Факты.Экземпляр.Книга.Автор.Наименование КАК Автор,
     Факты.Экземпляр.Книга.УДК КАК УДК,
     Факты.Выдача.Номер КАК НомерВыдачи,
+    Факты.Выдача.БроньСайта КАК БроньСайта,
     Факты.ДатаВыдачи КАК ДатаВыдачи,
     Факты.СрокВозврата КАК СрокВозврата,
+    ВЫБОР КОГДА Факты.ДатаВозврата = ДАТАВРЕМЯ(1,1,1) ИЛИ Факты.ДатаВозврата &gt; КОНЕЦПЕРИОДА(&amp;НаДату, ДЕНЬ)
+        ТОГДА NULL ИНАЧЕ Факты.ДатаВозврата КОНЕЦ КАК ДатаВозврата,
     ВЫБОР КОГДА Факты.ДатаВозврата = ДАТАВРЕМЯ(1,1,1)
         ИЛИ Факты.ДатаВозврата &gt; КОНЕЦПЕРИОДА(&amp;НаДату, ДЕНЬ) ТОГДА ИСТИНА ИНАЧЕ ЛОЖЬ КОНЕЦ КАК Активная,
-    ВЫБОР КОГДА Факты.ДатаВозврата = ДАТАВРЕМЯ(1,1,1)
-        ИЛИ Факты.ДатаВозврата &gt; КОНЕЦПЕРИОДА(&amp;НаДату, ДЕНЬ) ТОГДА
+    ВЫБОР КОГДА Факты.СрокВозврата &gt;= &amp;НаДату
+        ИЛИ (Факты.ДатаВозврата &lt;&gt; ДАТАВРЕМЯ(1,1,1) И Факты.ДатаВозврата &lt;= Факты.СрокВозврата) ТОГДА 0
+        КОГДА Факты.ДатаВозврата = ДАТАВРЕМЯ(1,1,1) ИЛИ Факты.ДатаВозврата &gt; КОНЕЦПЕРИОДА(&amp;НаДату, ДЕНЬ) ТОГДА
         РАЗНОСТЬДАТ(Факты.СрокВозврата, &amp;НаДату, ДЕНЬ)
         ИНАЧЕ РАЗНОСТЬДАТ(Факты.СрокВозврата, Факты.ДатаВозврата, ДЕНЬ)
     КОНЕЦ КАК РазностьДней,
@@ -106,4 +112,13 @@
 <dcsset:order><dcsset:item xsi:type="dcsset:OrderItemAuto"/></dcsset:order>
 <dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemAuto"/></dcsset:selection>
 </dcsset:item></dcsset:settings></settingsVariant>
-</DataCompositionSchema>
+<settingsVariant><dcsset:name>ВсеВыдачи</dcsset:name>
+<dcsset:presentation xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Все выдачи и возвраты</v8:content></v8:item></dcsset:presentation>
+<dcsset:settings><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>БроньСайта</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>НомерВыдачи</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>ИдентификаторЧитателя</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Читатель</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>КодЭкземпляра</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Книга</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>ДатаВыдачи</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>СрокВозврата</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>ДатаВозврата</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Статус</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>РазностьДней</dcsset:field></dcsset:item></dcsset:selection>
+<dcsset:dataParameters><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>НаДату</dcscor:parameter>
+<dcscor:value xsi:type="xs:dateTime">2026-12-01T00:00:00</dcscor:value><dcsset:viewMode>QuickAccess</dcsset:viewMode>
+<dcsset:userSettingID>a7f45d30-e065-443e-8405-2d7816d515ed</dcsset:userSettingID></dcscor:item></dcsset:dataParameters>
+<dcsset:item xsi:type="dcsset:StructureItemGroup">
+<dcsset:order><dcsset:item xsi:type="dcsset:OrderItemAuto"/></dcsset:order>
+<dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemAuto"/></dcsset:selection>
+</dcsset:item></dcsset:settings></settingsVariant></DataCompositionSchema>
