@@ -61,15 +61,15 @@ const editions = new Map<string, { isbn: string; source: string }>([
   [
     "Михаил Лермонтов|Мцыри",
     {
-      isbn: "978-5-04-199069-5",
-      source: "https://eksmo.ru/book/mtsyri-ITD1380298/",
+      isbn: "978-5-04-116633-5",
+      source: "https://eksmo.ru/book/mtsyri-stikhotvoreniya-poemy-ITD1120944/",
     },
   ],
   [
     "Иван Тургенев|Отцы и дети",
     {
-      isbn: "978-5-389-24780-2",
-      source: "https://azbooka.ru/books/ottsy-i-deti",
+      isbn: "978-5-389-02683-4",
+      source: "https://azbooka.ru/books/ottsy-i-deti-gz1y",
     },
   ],
   [
@@ -99,7 +99,7 @@ const editions = new Map<string, { isbn: string; source: string }>([
   ],
   [
     "Фёдор Достоевский|Идиот",
-    { isbn: "978-5-389-24986-8", source: "https://azbooka.ru/books/idiot" },
+    { isbn: "978-5-389-10472-3", source: "https://azbooka.ru/books/idiot-wmds" },
   ],
   [
     "Фёдор Достоевский|Братья Карамазовы",
