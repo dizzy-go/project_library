@@ -50,6 +50,113 @@
     }
   },
   "paths": {
+    "/auth/register": {
+      "post": {
+        "summary": "Регистрация читателя и вход",
+        "description": "Создаёт новый билет и сеанс. Телефон и почта уникальны. Коды подтверждения не отправляются.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fio": {
+                    "type": "string",
+                    "maxLength": 150,
+                    "description": "Фамилия и имя, отчество при наличии"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "example": "+7 (900) 000-00-01"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 10,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "fio",
+                  "phone",
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Создан читатель с новым билетом",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user_id": {
+                      "type": "integer"
+                    },
+                    "login": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "reader"
+                      ]
+                    },
+                    "full_name": {
+                      "type": "string"
+                    },
+                    "reader_id": {
+                      "type": "string"
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "user_id",
+                    "login",
+                    "role",
+                    "full_name",
+                    "reader_id",
+                    "actions",
+                    "token"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Телефон или почта уже используются"
+          },
+          "422": {
+            "description": "Ошибка заполнения формы"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/auth/login": {
       "post": {
         "summary": "Вход",
@@ -90,7 +197,8 @@
                 "type": "object",
                 "properties": {
                   "login": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 254
                   },
                   "password": {
                     "type": "string",
@@ -106,7 +214,8 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "description": "В поле login передайте логин, телефон или электронную почту. Для входа нужен пароль."
       }
     },
     "/auth/logout": {
@@ -2669,8 +2778,8 @@
     },
     "/sync/reservation-loans": {
       "get": {
-        "summary": "Синхронизация выдач по броням с 1С",
-        "description": "Библиотекарь и заведующий. Полная история выданных броней, включая возвраты, по дате и ID выдачи. Ключ повторной загрузки — external_loan_id. Даты локальные.",
+        "summary": "Синхронизация читателей и выдач по броням с 1С",
+        "description": "Библиотекарь и заведующий. Полная история выданных броней, включая возвраты, по дате и ID выдачи. Ключ повторной загрузки — external_loan_id. Даты локальные. Массив readers содержит карточки всех зарегистрированных на сайте читателей, в том числе без броней.",
         "responses": {
           "200": {
             "description": "Снимок для повторной загрузки",
@@ -2679,7 +2788,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "items"
+                    "items",
+                    "readers"
                   ],
                   "properties": {
                     "items": {
@@ -2720,6 +2830,38 @@
                             "nullable": true
                           }
                         }
+                      }
+                    },
+                    "readers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reader_id": {
+                            "type": "string"
+                          },
+                          "fio": {
+                            "type": "string"
+                          },
+                          "group_name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string",
+                            "format": "email"
+                          }
+                        },
+                        "required": [
+                          "reader_id",
+                          "fio",
+                          "group_name",
+                          "phone",
+                          "email"
+                        ],
+                        "additionalProperties": false
                       }
                     }
                   }

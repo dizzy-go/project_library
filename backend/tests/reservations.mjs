@@ -93,6 +93,102 @@ await isolated(async () => {
     assert.deepEqual((await call("catalog")).items[0].available, ["i", "j"]);
     await pool.query("update reader set status='blocked' where reader_id='a'");
     await call("reservations", a, { book_code: "i" }, 403);
+    const form = {
+      fio: "Петров Пётр Сергеевич",
+      email: "Reader@Example.org",
+      phone: "8 (900) 000-00-01",
+      password: randomUUID(),
+    };
+    for (const invalid of [
+      { role: "admin" },
+      { reader_id: "a" },
+      { email: "bad" },
+      { phone: "123" },
+      { fio: "1" },
+      { password: "short" },
+    ]) {
+      await call("auth/register", null, { ...form, ...invalid }, 422);
+    }
+    const attempts = await Promise.all(
+      [1, 2].map(() => call("auth/register", null, form, 0)),
+    );
+    assert.deepEqual(attempts.map((r) => r.http).sort(), [201, 409]);
+    const account = attempts.find((r) => r.http === 201);
+    assert.equal(account.role, "reader");
+    assert.match(account.reader_id, /^WEB[A-F0-9]{12}$/);
+    await call(
+      "auth/register",
+      null,
+      { ...form, phone: "+79000000002", email: "reader@example.org" },
+      409,
+    );
+    await call(
+      "auth/register",
+      null,
+      { ...form, email: "other@example.org", phone: "+79000000001" },
+      409,
+    );
+    assert.equal(
+      (await pool.query("select count(*)::int n from reader")).rows[0].n,
+      3,
+    );
+    for (const login of [
+      "reader@example.org",
+      "9000000001",
+      "+7 (900) 000-00-01",
+    ]) {
+      const session = await call("auth/login", null, {
+        login,
+        password: form.password,
+      });
+      assert.equal(session.reader_id, account.reader_id);
+    }
+    await call(
+      "auth/login",
+      null,
+      { login: form.email, password: "incorrect" },
+      401,
+    );
+    await call(sync, account.token, undefined, 403);
+    const readers = (await call(sync, staff)).readers;
+    assert.deepEqual(readers, [
+      {
+        reader_id: account.reader_id,
+        fio: form.fio,
+        phone: "+79000000001",
+        email: "reader@example.org",
+        group_name: "Без группы",
+      },
+    ]);
+    const hold = await call(
+      "reservations",
+      account.token,
+      { book_code: "j" },
+      201,
+    );
+    assert.equal(hold.reader_id, account.reader_id);
+    const issued = await call(
+      "reservations/" + hold.id + "/issue",
+      staff,
+      {},
+      201,
+    );
+    const synced = await call(sync, staff);
+    assert.ok(
+      synced.items.some(
+        (item) =>
+          item.reader_id === account.reader_id &&
+          item.reservation_id === hold.id,
+      ),
+    );
+    await call("loans/" + issued.loan_id + "/return", staff, {});
+    assert.equal(
+      (await call("reservations", account.token)).items[0].state,
+      "returned",
+    );
+    console.log(
+      "OK: signup, contact uniqueness, rollback, both logins, reader sync and loan",
+    );
     console.log(
       "OK: reservation race, access, duplicate, issue, return, expiry, cancellation, blocked reader",
     );

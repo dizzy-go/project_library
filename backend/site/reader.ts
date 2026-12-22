@@ -17,10 +17,16 @@ export type Hold = {
   expires_at: string;
   due_date: string;
 };
-export type Account = { login: string; reader_id: string; role: string };
+export type Account = {
+  login: string;
+  reader_id: string;
+  role: string;
+  full_name: string;
+};
 
 type Action =
   | { mode: "login"; book?: Book }
+  | { mode: "register"; book?: Book }
   | { mode: "confirm"; book: Book }
   | { mode: "cancel"; hold: Hold };
 async function request<T = void>(
@@ -99,7 +105,9 @@ export function useReader() {
       if (n !== version.current) return;
       if (!sessionStorage.getItem("ticket")) {
         clearAccount();
-        setAction((a) => (a?.mode === "login" ? a : null));
+        setAction((a) =>
+          a?.mode === "login" || a?.mode === "register" ? a : null,
+        );
       }
       setError(message(e));
     }
@@ -138,10 +146,10 @@ export function useReader() {
     setFormError("");
     setNotice(null);
     try {
-      if (action.mode === "login") {
+      if (action.mode === "login" || action.mode === "register") {
         const form = Object.fromEntries(new FormData(event.currentTarget));
         const user = await request<Account & { token: string }>(
-          "auth/login",
+          "auth/" + action.mode,
           form,
         );
         if (user.role !== "reader") {
@@ -151,6 +159,10 @@ export function useReader() {
         version.current++;
         sessionStorage.setItem("ticket", user.token);
         setMe(user);
+        if (action.mode === "register" && !action.book) {
+          setMine(true);
+          window.scrollTo(0, 0);
+        }
         open(action.book ? { mode: "confirm", book: action.book } : null);
       } else if (action.mode === "confirm") {
         if (!current || !me) return;
@@ -175,7 +187,8 @@ export function useReader() {
     } catch (e) {
       if (!sessionStorage.getItem("ticket")) {
         clearAccount();
-        if (action.mode !== "login") open({ mode: "login", book: current });
+        if (action.mode !== "login" && action.mode !== "register")
+          open({ mode: "login", book: current });
       }
       setFormError(message(e));
     } finally {

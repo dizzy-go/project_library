@@ -78,7 +78,12 @@ export async function reservationLoans() {
     from reservation h join loan l on l.loan_id=h.loan_id
     where h.state='issued'
     order by l.issue_date,l.loan_id`);
-  return { items: rows };
+  // Read after loans so every new loan's reader is included, even on first sync.
+  const readers = await pool.query(`
+    select r.reader_id,r.fio,r.group_name,u.phone,u.email
+    from reader r join app_user u using(reader_id)
+    where u.role='reader' and u.phone is not null order by r.reader_id`);
+  return { items: rows, readers: readers.rows };
 }
 export async function reservations(reader: string | null) {
   const { rows } = await pool.query(

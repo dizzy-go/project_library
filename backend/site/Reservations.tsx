@@ -31,6 +31,12 @@ export function Reservations({ reader }: ReservationsProps) {
           Обновить
         </button>
       </div>
+      {me && (
+        <div className="ticket">
+          <strong>{me.full_name}</strong>
+          <span>Читательский билет № {me.reader_id}</span>
+        </div>
+      )}
       {notice &&
         holds?.some((h) => h.id === notice.id && h.state === notice.state) && (
           <p className="notice" role="status">

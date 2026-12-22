@@ -46,17 +46,26 @@ function App() {
           {me ? (
             <button className="account" disabled={busy} onClick={logout}>
               <LogOut aria-hidden />
-              {me.reader_id} · Выйти
+              Выйти
             </button>
           ) : (
-            <button
-              className="account"
-              disabled={busy}
-              onClick={() => open({ mode: "login" })}
-            >
-              <UserRound aria-hidden />
-              Войти
-            </button>
+            <div className="account-actions">
+              <button
+                className="signup"
+                disabled={busy}
+                onClick={() => open({ mode: "register" })}
+              >
+                Регистрация
+              </button>
+              <button
+                className="account"
+                disabled={busy}
+                onClick={() => open({ mode: "login" })}
+              >
+                <UserRound aria-hidden />
+                Войти
+              </button>
+            </div>
           )}
         </div>
       </header>

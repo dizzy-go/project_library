@@ -2,7 +2,18 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { pool, check, str, audit, tx, book, reader, date } from "./db.js";
+import type { PoolClient } from "pg";
+import {
+  pool,
+  check,
+  str,
+  audit,
+  tx,
+  book,
+  reader,
+  date,
+  Problem,
+} from "./db.js";
 const derive = promisify(scrypt);
 async function hash(password: string, salt = randomBytes(16).toString("hex")) {
   return (
@@ -26,7 +37,14 @@ const actions = {
   head: ["read", "operate", "report", "analytics"],
   librarian: ["read", "operate", "report"],
 };
-function profile(u: any) {
+type SessionUser = {
+  user_id: number;
+  login: string;
+  full_name: string;
+  role: string;
+  reader_id: string | null;
+};
+function profile(u: SessionUser) {
   return {
     user_id: u.user_id,
     login: u.login,
@@ -36,16 +54,115 @@ function profile(u: any) {
     actions: actions[roles.parse(u.role)],
   };
 }
+const phone = str(32)
+  .regex(/^\+?[0-9 ()-]+$/)
+  .transform((value) => {
+    const digits = value.replace(/[ ()-]/g, "");
+    if (/^\d{10}$/.test(digits)) return "+7" + digits;
+    if (/^[78]\d{10}$/.test(digits)) return "+7" + digits.slice(1);
+    return digits;
+  })
+  .pipe(z.string().regex(/^\+(?:7\d{10}|[1-689]\d{7,14})$/));
+const registration = z
+  .object({
+    fio: str()
+      .transform((s) => s.replace(/ +/g, " "))
+      .pipe(
+        z
+          .string()
+          .regex(/^[\p{L}][\p{L}\p{M}’'.-]*(?: [\p{L}][\p{L}\p{M}’'.-]*)+$/u),
+      ),
+    phone,
+    email: str(254).email().toLowerCase(),
+    password: account.shape.password.refine((s) => s.trim().length > 0),
+  })
+  .strict();
+
+async function startSession(c: PoolClient, u: SessionUser) {
+  const sid = randomUUID();
+  await c.query("insert into sessions(id,user_id) values($1,$2)", [
+    sid,
+    u.user_id,
+  ]);
+  await audit(c, u.user_id, "login", "session");
+  return {
+    ...profile(u),
+    token: jwt.sign({ sid }, secret(), { algorithm: "HS256" }),
+  };
+}
+
+export async function register(body: unknown) {
+  const parsed = registration.safeParse(body);
+  if (!parsed.success) {
+    const messages: Record<string, string> = {
+      fio: "Укажите фамилию и имя, отчество — при наличии.",
+      phone: "Проверьте номер телефона и код страны.",
+      email: "Проверьте адрес электронной почты.",
+      password: "Введите пароль длиной от 10 до 128 символов.",
+    };
+    const field = parsed.error.issues[0].path[0];
+    throw new Problem(
+      422,
+      "VALIDATION",
+      messages[field] ?? "Проверьте поля регистрации",
+    );
+  }
+  const input = parsed.data;
+  const passwordHash = await hash(input.password);
+  // Separate namespace from imported R… tickets. A client cannot claim an existing card.
+  const ticket = "WEB" + randomBytes(6).toString("hex").toUpperCase();
+  try {
+    return await tx(null, "register", async (c) => {
+      await c.query("select pg_advisory_xact_lock_shared(8082)");
+      await c.query(
+        "insert into reader(reader_id,fio,group_name,registered_at) values($1,$2,'Без группы',current_date)",
+        [ticket, input.fio],
+      );
+      const {
+        rows: [user],
+      } = await c.query(
+        `insert into app_user(login,role,full_name,reader_id,phone,email,password_hash)
+         values($1,'reader',$2,$1,$3,$4,$5)
+         returning user_id,login,full_name,role,reader_id`,
+        [ticket, input.fio, input.phone, input.email, passwordHash],
+      );
+      await audit(c, user.user_id, "register", "readers/" + ticket);
+      return startSession(c, user);
+    });
+  } catch (e) {
+    if (
+      e instanceof Error &&
+      "constraint" in e &&
+      (e.constraint === "app_user_phone_key" ||
+        e.constraint === "app_user_email_key")
+    )
+      throw new Problem(
+        409,
+        "CONTACT_IN_USE",
+        "Телефон или почта уже используются. Войдите в свой аккаунт.",
+      );
+    throw e;
+  }
+}
+
 export async function signIn(body: unknown) {
   const input = z
-    .object({ login, password: z.string().max(128) })
+    .object({ login: str(254), password: z.string().max(128) })
     .strict()
     .parse(body);
   return tx(null, "login", async (c) => {
+    const number = phone.safeParse(input.login);
     const u = (
-      await c.query("select * from app_user where login=$1 for share", [
-        input.login,
-      ])
+      await c.query(
+        `select user_id,login,role,full_name,reader_id,password_hash,is_active
+       from app_user where login=$1 or email=$2 or phone=$3
+       order by (login=$1) desc limit 1 for share`,
+        [
+          input.login,
+          input.login.toLowerCase(),
+          number.success ? number.data : null,
+        ],
+      )
     ).rows[0];
     const h = await hash(input.password, u?.password_hash.split(":")[0]);
     check(
@@ -55,16 +172,7 @@ export async function signIn(body: unknown) {
       "Неверные учётные данные",
       401,
     );
-    const sid = randomUUID();
-    await c.query("insert into sessions(id,user_id) values($1,$2)", [
-      sid,
-      u.user_id,
-    ]);
-    await audit(c, u.user_id, "login", "session");
-    return {
-      ...profile(u),
-      token: jwt.sign({ sid }, secret(), { algorithm: "HS256" }),
-    };
+    return startSession(c, u);
   });
 }
 export async function auth(header?: string) {

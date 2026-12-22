@@ -18,6 +18,8 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
   } = reader;
   const dialog = useRef<HTMLDialogElement>(null);
   const mode = action?.mode;
+  const registering = mode === "register";
+  const authenticating = registering || mode === "login";
   const close = () => open(null);
   const held = current && reserved(current);
   const unavailable = !held && !current?.available.length;
@@ -26,9 +28,12 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
     if (!el) return;
     if (mode) {
       if (!el.open) el.showModal();
-      el.querySelector<HTMLElement>(mode === "login" ? "input" : "h2")?.focus();
+      el.scrollTop = 0;
+      el.querySelector<HTMLElement>(authenticating ? "input" : "h2")?.focus({
+        preventScroll: true,
+      });
     } else el.close();
-  }, [mode]);
+  }, [mode, authenticating]);
   return (
     <dialog
       ref={dialog}
@@ -39,7 +44,11 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
       aria-labelledby="modal-title"
     >
       {action && (
-        <form key={mode} onSubmit={submit}>
+        <form
+          key={mode}
+          onSubmit={submit}
+          className={registering ? "registration" : undefined}
+        >
           <button
             className="close"
             type="button"
@@ -52,11 +61,13 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
           <h2 id="modal-title" tabIndex={-1}>
             {action.mode === "cancel"
               ? "Отменить бронь №" + action.hold.id + "?"
-              : mode === "login"
-                ? "Вход для читателей"
-                : "Бронирование"}
+              : registering
+                ? "Регистрация"
+                : mode === "login"
+                  ? "Вход для читателей"
+                  : "Бронирование"}
           </h2>
-          {selected && (
+          {selected && !registering && (
             <div className="summary">
               <Cover book={selected} />
               <div>
@@ -67,22 +78,78 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
               </div>
             </div>
           )}
-          {action.mode === "login" ? (
+          {authenticating ? (
             <>
-              <p>Логин и пароль выдаёт библиотекарь.</p>
-              <label>
-                Логин
-                <input autoComplete="username" name="login" required />
-              </label>
+              {registering ? (
+                <>
+                  <p>
+                    {selected
+                      ? "После регистрации вы сможете подтвердить бронь на книгу «" +
+                        selected.title +
+                        "»."
+                      : "Создадим читательский билет и сразу откроем личный кабинет."}
+                  </p>
+                  <label>
+                    ФИО
+                    <input
+                      name="fio"
+                      autoComplete="name"
+                      placeholder="Фамилия Имя Отчество"
+                      maxLength={150}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Телефон
+                    <input
+                      type="tel"
+                      name="phone"
+                      autoComplete="tel"
+                      placeholder="+7 (___) ___-__-__"
+                      maxLength={32}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Электронная почта
+                    <input
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      placeholder="name@example.ru"
+                      maxLength={254}
+                      required
+                    />
+                  </label>
+                </>
+              ) : (
+                <label>
+                  Телефон, почта или логин
+                  <input
+                    autoComplete="username"
+                    name="login"
+                    maxLength={254}
+                    required
+                  />
+                </label>
+              )}
               <label>
                 Пароль
                 <input
-                  autoComplete="current-password"
+                  autoComplete={
+                    registering ? "new-password" : "current-password"
+                  }
                   name="password"
                   type="password"
+                  minLength={registering ? 10 : undefined}
+                  maxLength={128}
+                  aria-describedby={registering ? "password-help" : undefined}
                   required
                 />
               </label>
+              {registering && (
+                <small id="password-help">От 10 до 128 символов</small>
+              )}
             </>
           ) : action.mode === "cancel" ? (
             <p>
@@ -112,14 +179,31 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
           >
             {busy
               ? "Подождите…"
-              : mode === "login"
-                ? "Войти"
-                : mode === "cancel"
-                  ? "Да, отменить"
-                  : held
-                    ? "Моя бронь"
-                    : "Подтвердить бронь"}
+              : registering
+                ? "Зарегистрироваться"
+                : mode === "login"
+                  ? "Войти"
+                  : mode === "cancel"
+                    ? "Да, отменить"
+                    : held
+                      ? "Моя бронь"
+                      : "Подтвердить бронь"}
           </button>
+          {authenticating && (
+            <button
+              type="button"
+              className="switch-mode"
+              disabled={busy}
+              onClick={() =>
+                open({
+                  mode: registering ? "login" : "register",
+                  book: selected,
+                })
+              }
+            >
+              {registering ? "Уже есть аккаунт? Войти" : "Зарегистрироваться"}
+            </button>
+          )}
         </form>
       )}
     </dialog>

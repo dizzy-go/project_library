@@ -569,6 +569,59 @@ form .primary {
   width: 100%;
   min-height: 48px;
 }
+.registration label {
+  margin-top: 12px;
+}
+.registration input {
+  padding: 10px 12px;
+  margin-top: 4px;
+}
+.switch-mode {
+  width: 100%;
+  margin-top: 8px;
+  color: var(--blue);
+}
+.switch-mode:hover {
+  text-decoration: underline;
+}
+.ticket {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  overflow-wrap: anywhere;
+  background: var(--night);
+  color: white;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  margin-bottom: 24px;
+}
+.ticket span {
+  font-size: 0.9375rem;
+  color: var(--gold);
+}
+.account-actions {
+  display: flex;
+  margin-left: auto;
+  gap: 20px;
+}
+.signup {
+  font-weight: 500;
+}
+.signup:hover {
+  color: var(--gold);
+}
+@media (max-width: 920px) {
+  .signup {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .brand {
+    justify-self: start;
+  }
+}
 @media (min-width: 1521px) {
   .hero {
     background-position: right bottom;

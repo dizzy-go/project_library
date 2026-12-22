@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import cors from "cors";
 import { z } from "zod";
 import { pool, check, audit, Problem, today } from "./db.js";
-import { auth, signIn, logout, write } from "./users.js";
+import { auth, signIn, register, logout, write } from "./users.js";
 import {
   reserve,
   cancel,
@@ -56,6 +56,9 @@ api.use((_, res, next) => {
   next();
 });
 api.get("/catalog", async (_, res) => res.json(await catalogue()));
+api.post("/auth/register", async (req, res) =>
+  res.status(201).json(await register(req.body)),
+);
 api.post("/auth/login", async (req, res) => res.json(await signIn(req.body)));
 api.use(async (req, res, next) => {
   const { sid, me } = await auth(req.headers.authorization);
