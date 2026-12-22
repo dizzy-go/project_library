@@ -1,47 +1,10 @@
-import { useRef, useEffect, useState } from "react";
-import { Clock3, X } from "lucide-react";
+import { useRef, useEffect } from "react";
+import { X } from "lucide-react";
 import type { Reader } from "./reader";
+import { ReturnCalendar } from "./ReturnCalendar";
 import { Cover } from "./Cover";
 
 type ReaderDialogProps = Readonly<{ reader: Reader }>;
-function Term() {
-  const [days, setDays] = useState(2);
-  const end = new Date(Date.now() + days * 86400000).toLocaleString("ru-RU", {
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Moscow",
-  });
-  const plural = new Intl.PluralRules("ru");
-  return (
-    <>
-      <label>
-        Срок брони
-        <select
-          name="days"
-          value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
-        >
-          {Array.from({ length: 30 }, (_, index) => {
-            const n = index + 1;
-            const unit = plural.select(n);
-            return (
-              <option key={n} value={n}>
-                {n} {unit === "one" ? "день" : unit === "few" ? "дня" : "дней"}
-              </option>
-            );
-          })}
-        </select>
-      </label>
-      <p className="hint" aria-live="polite">
-        <Clock3 aria-hidden />
-        Заберите книгу до {end} (мск). При получении покажите читательский
-        билет.
-      </p>
-    </>
-  );
-}
 export function ReaderDialog({ reader }: ReaderDialogProps) {
   const {
     me,
@@ -85,7 +48,13 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
         <form
           key={mode}
           onSubmit={submit}
-          className={registering ? "registration" : undefined}
+          className={
+            registering
+              ? "registration"
+              : mode === "confirm"
+                ? "booking"
+                : undefined
+          }
         >
           <button
             className="close"
@@ -111,8 +80,11 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
               <div>
                 <h3>{selected.title}</h3>
                 <p>
-                  {selected.author}, {selected.year} г.
+                  {selected.author}, {selected.year} г.
                 </p>
+                {mode === "confirm" && current?.available[0] && !held && (
+                  <small>Экземпляр {current.available[0]}</small>
+                )}
               </div>
             </div>
           )}
@@ -179,14 +151,23 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                   }
                   name="password"
                   type="password"
-                  minLength={registering ? 10 : undefined}
-                  maxLength={128}
+                  minLength={registering ? 6 : undefined}
+                  maxLength={registering ? 25 : 128}
+                  pattern={registering ? "[!-~А-Яа-яЁё№]{6,25}" : undefined}
+                  title={
+                    registering
+                      ? "От 6 до 25 символов без пробелов. Используйте русские и латинские буквы, цифры или знаки клавиатуры."
+                      : undefined
+                  }
                   aria-describedby={registering ? "password-help" : undefined}
                   required
                 />
               </label>
               {registering && (
-                <small id="password-help">От 10 до 128 символов</small>
+                <small id="password-help">
+                  От 6 до 25 символов без пробелов. Подойдут русские и латинские
+                  буквы, цифры и знаки вроде !, @, # или №.
+                </small>
               )}
             </>
           ) : action.mode === "cancel" ? (
@@ -199,12 +180,7 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
           ) : unavailable ? (
             <p role="status">Свободных экземпляров больше нет.</p>
           ) : (
-            <>
-              <p>
-                Билет {me?.reader_id} · Экземпляр {current?.available[0]}
-              </p>
-              <Term />
-            </>
+            <ReturnCalendar />
           )}
           {formError && <p role="alert">{formError}</p>}
           <button

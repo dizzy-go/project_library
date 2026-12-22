@@ -101,6 +101,7 @@ await isolated(async () => {
     await call(sync, owner, undefined, 403);
     assert.deepEqual((await call(sync, staff)).items, []);
     const issue = await call(path + "/issue", staff, {}, 201);
+    assert.equal(issue.due_date.slice(0, 10), "2026-12-15");
     const snapshot = (await call(sync, staff)).items;
     assert.equal(snapshot.length, 1);
     assert.equal(snapshot[0].external_loan_id, issue.external_loan_id);
@@ -131,7 +132,7 @@ await isolated(async () => {
       fio: "Петров Пётр Сергеевич",
       email: "Reader@Example.org",
       phone: "8 (900) 000-00-01",
-      password: randomUUID(),
+      password: "ЯёZ9!№",
     };
     for (const invalid of [
       { role: "admin" },
@@ -140,6 +141,9 @@ await isolated(async () => {
       { phone: "123" },
       { fio: "1" },
       { password: "short" },
+      { password: "x".repeat(26) },
+      { password: "пар оль" },
+      { password: "hello🙂" },
     ]) {
       await call("auth/register", null, { ...form, ...invalid }, 422);
     }
@@ -153,7 +157,12 @@ await isolated(async () => {
     await call(
       "auth/register",
       null,
-      { ...form, phone: "+79000000002", email: "reader@example.org" },
+      {
+        ...form,
+        password: "x".repeat(25),
+        phone: "+79000000002",
+        email: "reader@example.org",
+      },
       409,
     );
     await call(
@@ -194,13 +203,43 @@ await isolated(async () => {
         group_name: "Без группы",
       },
     ]);
+    // Calendar dates use actual library time, independently of historical fixtures.
+    process.env.DEMO = "false";
+    const { today } = await import("../dist/db.js");
+    const base = Date.parse(today());
+    const day = (offset) =>
+      new Date(base + offset * 86400000).toISOString().slice(0, 10);
+    for (const due_date of [day(-1), day(31), "2026-02-29", null]) {
+      await call(
+        "reservations",
+        account.token,
+        { book_code: "j", due_date },
+        422,
+      );
+    }
+    const sameDay = await call(
+      "reservations",
+      account.token,
+      { book_code: "j", due_date: day(0), days: 30 },
+      201,
+    );
+    assert.equal(sameDay.requested_due_date, day(0));
+    const zone = process.env.LIBRARY_TZ || "Europe/Moscow";
+    const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
+    assert.equal(localDate.format(Date.parse(sameDay.expires_at) - 1), day(0));
+    assert.equal(localDate.format(Date.parse(sameDay.expires_at)), day(1));
+    await call("reservations/" + sameDay.id + "/cancel", account.token, {});
     const hold = await call(
       "reservations",
       account.token,
-      { book_code: "j", days: 30 },
+      { book_code: "j", days: 30, due_date: day(30) },
       201,
     );
     checkDuration(hold, 30);
+    assert.equal(
+      (await call("reservations", account.token)).items[0].requested_due_date,
+      day(30),
+    );
     assert.equal(hold.reader_id, account.reader_id);
     const issued = await call(
       "reservations/" + hold.id + "/issue",
@@ -209,11 +248,13 @@ await isolated(async () => {
       201,
     );
     const synced = await call(sync, staff);
+    assert.equal(issued.due_date.slice(0, 10), day(30));
     assert.ok(
       synced.items.some(
         (item) =>
           item.reader_id === account.reader_id &&
-          item.reservation_id === hold.id,
+          item.reservation_id === hold.id &&
+          item.due_date === issued.due_date,
       ),
     );
     await call("loans/" + issued.loan_id + "/return", staff, {});
@@ -221,6 +262,7 @@ await isolated(async () => {
       (await call("reservations", account.token)).items[0].state,
       "returned",
     );
+    process.env.DEMO = "true";
     const { reservationLoans } = await import("../dist/reservations.js");
     const direct = await call(
       "loans",

@@ -1,4 +1,4 @@
-import { pool, check, tx, audit, code } from "./db.js";
+import { pool, check, tx, audit, code, date } from "./db.js";
 import { z } from "zod";
 
 // No reader identities or loan history in the public catalogue.
@@ -12,10 +12,15 @@ export async function catalogue() {
   return { items: rows };
 }
 export async function reserve(actor: number, reader: string, body: unknown) {
-  const { book_code: b, days } = z
+  const {
+    book_code: b,
+    days,
+    due_date,
+  } = z
     .object({
       book_code: code,
       days: z.number().int().min(1).max(30).default(2),
+      due_date: date.optional(),
     })
     .strict()
     .parse(body);
@@ -68,10 +73,21 @@ export async function reserve(actor: number, reader: string, body: unknown) {
     );
     const row = (
       await c.query(
-        "insert into reservation(reader_id,book_code,expires_at) values($1,$2,now()+$3::int*interval '24 hours') returning *",
-        [reader, b, days],
+        `insert into reservation(reader_id,book_code,expires_at,requested_due_date)
+         select $1,$2,least(now()+$3::int*interval '24 hours',
+                  ($4::date+1)::timestamp at time zone $5),$4::date
+         from (select (now() at time zone $5)::date as today) calendar
+         where $4::date is null or $4::date between today and today+30
+         returning *`,
+        [reader, b, days, due_date, process.env.LIBRARY_TZ || "Europe/Moscow"],
       )
     ).rows[0];
+    check(
+      row,
+      "INVALID_DUE_DATE",
+      "Выберите дату возврата от сегодняшнего дня до 30 дней вперёд.",
+      422,
+    );
     await audit(c, actor, "reserve", "reservation/" + row.id);
     return row;
   });
@@ -101,7 +117,7 @@ export async function reservationLoans(localExchange = false) {
 }
 export async function reservations(reader: string | null) {
   const { rows } = await pool.query(
-    `select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,l.due_date,l.return_date,
+    `select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,h.requested_due_date,l.due_date,l.return_date,
  case when l.return_date is not null then 'returned' when h.state='held' and h.expires_at<=statement_timestamp() then 'expired' else h.state end as state
  from reservation h join book b using(book_code) join reader r using(reader_id) left join loan l on l.loan_id=h.loan_id
  where (h.reader_id=$1 or ($1 is null and ((h.state='held' and h.expires_at>statement_timestamp()) or (h.state='issued' and l.return_date is null))))

@@ -15,7 +15,8 @@ export type Hold = {
   book_code: string;
   state: "held" | "cancelled" | "issued" | "expired" | "returned";
   expires_at: string;
-  due_date: string;
+  requested_due_date: string | null;
+  due_date: string | null;
 };
 export type Account = {
   login: string;
@@ -218,9 +219,11 @@ export function useReader() {
           return;
         }
         if (!current.available.length) return;
+        const form = new FormData(event.currentTarget);
         const h = await request<{ id: number }>("reservations", {
           book_code: current.available[0],
-          days: Number(new FormData(event.currentTarget).get("days")),
+          days: Number(form.get("days")),
+          due_date: form.get("due_date"),
         });
         setNotice({ id: h.id, state: "held" });
         navigate(reservations);

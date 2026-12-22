@@ -87,10 +87,10 @@ export function Home({ reader }: { reader: Reader }) {
             </p>
           </li>
           <li>
-            <h3>Выберите срок брони</h3>
+            <h3>Выберите дату возврата</h3>
             <p>
-              Книга подождёт вас от 1 до 30 дней. До выдачи бронь можно отменить
-              в личном кабинете.
+              Отметьте в календаре день возврата в пределах 30 дней и укажите,
+              сколько времени нужно, чтобы забрать книгу.
             </p>
           </li>
           <li>
@@ -155,7 +155,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
                     ? "В наличии · " + available + " из " + book.copies
                     : "Все экземпляры заняты"}
                 </strong>
-                <small>Срок брони от 1 до 30 дней</small>
+                <small>Дату возврата можно выбрать на 30 дней вперёд</small>
               </div>
               <ReserveButton reader={reader} book={book} />
             </div>

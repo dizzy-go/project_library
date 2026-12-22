@@ -74,7 +74,11 @@ const registration = z
       ),
     phone,
     email: str(254).email().toLowerCase(),
-    password: account.shape.password.refine((s) => s.trim().length > 0),
+    password: z
+      .string()
+      .min(6)
+      .max(25)
+      .regex(/^[!-~А-Яа-яЁё№]+$/),
   })
   .strict();
 
@@ -98,7 +102,8 @@ export async function register(body: unknown) {
       fio: "Укажите фамилию и имя, отчество — при наличии.",
       phone: "Проверьте номер телефона и код страны.",
       email: "Проверьте адрес электронной почты.",
-      password: "Введите пароль длиной от 10 до 128 символов.",
+      password:
+        "Пароль должен содержать от 6 до 25 символов. Допустимы русские и латинские буквы, цифры и знаки клавиатуры без пробелов.",
     };
     const field = parsed.error.issues[0].path[0];
     throw new Problem(

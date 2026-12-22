@@ -43,6 +43,8 @@ try{
    Invoke-PortalCompose run --rm -T -e USER_PASSWORD api node dist/main.js user $role $role $role R0001
   }
  }
+ # The portal uses real dates. Only the historical fixtures use the demo clock.
+ $env:DEMO='false'
  Invoke-PortalCompose up -d api
  Write-Host 'Каталог http://127.0.0.1:3000/site/'
 }finally{

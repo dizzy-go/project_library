@@ -80,8 +80,9 @@
                   "password": {
                     "type": "string",
                     "format": "password",
-                    "minLength": 10,
-                    "maxLength": 128
+                    "minLength": 6,
+                    "maxLength": 25,
+                    "pattern": "^[!-~А-Яа-яЁё№]+$"
                   }
                 },
                 "required": [
@@ -2685,7 +2686,12 @@
                     "minimum": 1,
                     "maximum": 30,
                     "default": 2,
-                    "description": "Срок бронирования в сутках до получения книги"
+                    "description": "Срок ожидания получения в сутках, не позднее конца выбранного дня возврата"
+                  },
+                  "due_date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Дата возврата по календарю библиотеки от сегодняшнего дня до 30 дней вперёд. Если пропущена, при выдаче действуют правила библиотеки."
                   }
                 },
                 "required": [

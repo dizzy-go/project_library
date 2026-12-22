@@ -69,7 +69,7 @@ export async function operate(
       );
       const hold = (
         await c.query(
-          "select id,reader_id from reservation where book_code=$1 and state='held' and expires_at>clock_timestamp() for update",
+          "select id,reader_id,requested_due_date from reservation where book_code=$1 and state='held' and expires_at>clock_timestamp() for update",
           [b],
         )
       ).rows[0];
@@ -109,10 +109,16 @@ export async function operate(
         "OVERLAP",
         "Выдача пересекается с предыдущей",
       );
+      check(
+        !hold?.requested_due_date ||
+          hold.requested_due_date >= issue.issue_date.slice(0, 10),
+        "NOT_HELD",
+        "Выбранная дата возврата уже прошла",
+      );
       row = (
         await c.query(
           `insert into loan(external_loan_id,reader_id,book_code,issue_date,due_date,status,issued_by)
-select $1,$2,$3,$4::timestamp,d,case when d<$6::date then 'overdue' else 'active' end,$7 from (select $4::timestamp::date+$5::int d) t returning *`,
+select $1,$2,$3,$4::timestamp,d,case when d<$6::date then 'overdue' else 'active' end,$7 from (select coalesce($8::date,$4::timestamp::date+$5::int) d) t returning *`,
           [
             "W" + randomBytes(11).toString("hex"),
             r,
@@ -121,6 +127,7 @@ select $1,$2,$3,$4::timestamp,d,case when d<$6::date then 'overdue' else 'active
             p.loan_days,
             now,
             actor,
+            hold?.requested_due_date,
           ],
         )
       ).rows[0];

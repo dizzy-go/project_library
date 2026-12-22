@@ -127,8 +127,7 @@ nav,
 .toggle,
 .search,
 .heading,
-.summary,
-.hint {
+.summary {
   display: flex;
   align-items: center;
 }
@@ -567,12 +566,110 @@ form select {
   width: 72px;
   flex-shrink: 0;
 }
-.hint {
-  gap: 12px;
-  align-items: flex-start;
+#password-help {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
 }
-.hint .lucide {
-  margin-top: 2px;
+.booking {
+  padding: 22px clamp(16px, 5vw, 28px);
+}
+.booking .summary {
+  margin-top: 12px;
+  padding: 10px 0;
+  border-bottom: 0;
+}
+.booking .summary .cover {
+  width: 48px;
+}
+.calendar {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.return-line,
+.month,
+.calendar-bottom,
+.pickup-days {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.return-line time {
+  color: var(--blue);
+}
+.month {
+  margin: 10px 0 4px;
+  background: #edf1f8;
+  border-radius: var(--radius);
+}
+.month strong::first-letter {
+  text-transform: uppercase;
+}
+.month button {
+  width: 44px;
+  min-height: 38px;
+}
+.calendar button:disabled {
+  background: none;
+  color: #a6afbf;
+}
+.calendar button:enabled:hover {
+  background: #dce6f6;
+}
+.calendar button:focus-visible {
+  outline-offset: -3px;
+}
+.month-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+.month-days span {
+  font-size: 0.8125rem;
+  line-height: 26px;
+  color: var(--muted);
+}
+.month-days button {
+  width: min(100%, 40px);
+  min-height: 36px;
+  font-weight: 400;
+  border-radius: 8px;
+}
+.month-days button[aria-current] {
+  box-shadow: inset 0 0 0 1px var(--blue);
+  font-weight: 600;
+}
+.calendar button[aria-pressed="true"]:enabled {
+  background: var(--blue);
+  color: white;
+  font-weight: 600;
+  outline-color: var(--gold);
+}
+.calendar-bottom {
+  font-size: 0.875rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.calendar-bottom button {
+  min-height: 38px;
+  padding-inline: 8px;
+  color: var(--blue);
+}
+.pickup-days {
+  margin-top: 10px;
+}
+.pickup-days select {
+  width: auto;
+  min-width: 122px;
+  margin: 0;
+  padding: 7px 10px;
+}
+.pickup-note {
+  font-size: 0.9375rem;
+  color: var(--muted);
+  margin-top: 10px;
 }
 form .primary {
   margin-top: 24px;
@@ -581,6 +678,33 @@ form .primary {
 }
 .registration label {
   margin-top: 12px;
+}
+.booking .primary {
+  margin-top: 16px;
+}
+@media (max-height: 740px) {
+  .booking {
+    padding-block: 16px;
+  }
+  .booking .summary {
+    margin-top: 8px;
+    padding: 6px 0;
+  }
+  .booking .summary .cover {
+    width: 40px;
+  }
+  .calendar {
+    padding-top: 6px;
+  }
+  .month {
+    margin-top: 4px;
+  }
+  .month-days button {
+    min-height: 32px;
+  }
+  .booking .primary {
+    margin-top: 8px;
+  }
 }
 .registration input {
   padding: 10px 12px;
