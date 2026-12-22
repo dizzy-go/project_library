@@ -68,7 +68,7 @@ def metadata(kind, directory, name, label, properties, children=None, types=()):
         f'{properties}</Properties>{inner}</{kind}>\n</MetaDataObject>\n')
 
 
-def catalog(name, label, attributes):
+def catalog(name, label, attributes, optional=()):
     properties = "".join(elem(k,v) for k,v in {
         "UseStandardCommands":"true","Hierarchical":"false","CodeLength":24,
         "CodeType":"String","CodeAllowedLength":"Variable","DescriptionLength":150,
@@ -76,7 +76,8 @@ def catalog(name, label, attributes):
         "DefaultPresentation":"AsDescription",
     }.items())
     metadata("Catalog", "Catalogs", name, label, properties,
-        "".join(field(name,*a,required=True) for a in attributes),
+        "".join(field(name,*a,required=True) for a in attributes)
+        + "".join(field(name,*a) for a in optional),
         ("Object","Ref","Selection","List","Manager"))
 
 
@@ -98,7 +99,9 @@ catalog("Авторы","Авторы",[])
 catalog("УчебныеГруппы","Учебные группы",[])
 catalog("Книги","Книги",[("Автор","Автор","CatalogRef.Авторы"),("Год","Год издания","Year"),("УДК","УДК",32)])
 catalog("ЭкземплярыКниг","Экземпляры книг",[("Книга","Книга","CatalogRef.Книги")])
-catalog("Читатели","Читатели",[("УчебнаяГруппа","Учебная группа","CatalogRef.УчебныеГруппы")])
+catalog("Читатели","Читатели",[("УчебнаяГруппа","Учебная группа","CatalogRef.УчебныеГруппы")],
+    [("Телефон","Телефон",16),("ЭлектроннаяПочта","Электронная почта",254),
+     ("ИсточникСайта","Сервер регистрации",12)])
 document("ВыдачаКниги","Выдача книги",[
     ("Экземпляр","Экземпляр","CatalogRef.ЭкземплярыКниг"),
     ("Читатель","Читатель","CatalogRef.Читатели"),("СрокВозврата","Срок возврата","Date")])
