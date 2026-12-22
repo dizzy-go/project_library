@@ -694,6 +694,39 @@ form .primary {
   padding: 10px 12px;
   margin-top: 4px;
 }
+.phone-field {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+  border: 1px solid #8692a9;
+  border-radius: var(--radius);
+  font-weight: 400;
+  background: white;
+  cursor: text;
+}
+.phone-field:focus-within {
+  outline: 3px solid #3566bc;
+  outline-offset: 3px;
+}
+.phone-field > span {
+  flex: none;
+  white-space: nowrap;
+  padding-inline: 12px;
+  border-right: 1px solid var(--line);
+}
+.phone-field input {
+  flex: 1;
+  margin: 0;
+  border: 0;
+  outline: none;
+  min-width: 0;
+}
+#phone-error {
+  display: block;
+  margin-top: 6px;
+  color: #882625;
+  font-weight: 400;
+}
 .switch-mode {
   width: 100%;
   margin-top: 8px;

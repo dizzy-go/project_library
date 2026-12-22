@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { X } from "lucide-react";
 import type { Reader } from "./reader";
 import { ReturnCalendar } from "./ReturnCalendar";
+import { PhoneInput } from "./PhoneInput";
 import { Cover } from "./Cover";
 
 type ReaderDialogProps = Readonly<{ reader: Reader }>;
@@ -111,17 +112,7 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                       required
                     />
                   </label>
-                  <label>
-                    Телефон
-                    <input
-                      type="tel"
-                      name="phone"
-                      autoComplete="tel"
-                      placeholder="+7 (___) ___-__-__"
-                      maxLength={32}
-                      required
-                    />
-                  </label>
+                  <PhoneInput />
                   <label>
                     Электронная почта
                     <input

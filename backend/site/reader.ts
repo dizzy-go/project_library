@@ -196,6 +196,9 @@ export function useReader() {
     try {
       if (action.mode === "login" || action.mode === "register") {
         const form = Object.fromEntries(new FormData(event.currentTarget));
+        if (action.mode === "register") {
+          form.phone = "+7" + String(form.phone).replace(/\D/g, "");
+        }
         const user = await request<Account & { token: string }>(
           "auth/" + action.mode,
           form,

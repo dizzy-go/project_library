@@ -72,7 +72,7 @@ const registration = z
           .string()
           .regex(/^[\p{L}][\p{L}\p{M}’'.-]*(?: [\p{L}][\p{L}\p{M}’'.-]*)+$/u),
       ),
-    phone,
+    phone: phone.pipe(z.string().regex(/^\+7\d{10}$/)),
     email: str(254).email().toLowerCase(),
     password: z
       .string()
@@ -100,7 +100,7 @@ export async function register(body: unknown) {
   if (!parsed.success) {
     const messages: Record<string, string> = {
       fio: "Укажите фамилию и имя, отчество — при наличии.",
-      phone: "Проверьте номер телефона и код страны.",
+      phone: "Введите номер с кодом +7 и десятью цифрами.",
       email: "Проверьте адрес электронной почты.",
       password:
         "Пароль должен содержать от 6 до 25 символов. Допустимы русские и латинские буквы, цифры и знаки клавиатуры без пробелов.",
