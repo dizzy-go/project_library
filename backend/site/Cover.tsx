@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { picturedEdition } from "./editions";
 import type { Book } from "./reader";
 
 function Pines() {
@@ -298,7 +300,7 @@ const series = [
   ["#cccedf", "#352e53", Blossom],
   ["#abbacb", "#25263d", Mountains],
 ] as const;
-const editions: Record<string, number> = {
+const illustrations: Record<string, number> = {
   "Капитанская дочка": 0,
   "Евгений Онегин": 1,
   "Пиковая дама": 2,
@@ -325,9 +327,30 @@ const editions: Record<string, number> = {
 };
 type CoverProps = Readonly<{ book: Book }>;
 export function Cover({ book }: CoverProps) {
+  const edition = picturedEdition(book);
+  const [failed, setFailed] = useState<string>();
+  if (edition && edition.isbn !== failed) {
+    const isbn = edition.isbn.replaceAll("-", "");
+    const src = new URL(`./covers/${isbn}.jpg`, import.meta.url).href;
+    return (
+      <div className="cover printed" aria-hidden="true">
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(edition.isbn)}
+        />
+      </div>
+    );
+  }
+  return <Illustration book={book} />;
+}
+
+function Illustration({ book }: CoverProps) {
   const { title, author } = book;
-  const index = Object.hasOwn(editions, title)
-    ? editions[title]
+  const index = Object.hasOwn(illustrations, title)
+    ? illustrations[title]
     : 5 +
       (Array.from(title).reduce((n, c) => n + c.charCodeAt(0), 0) %
         (series.length - 5));
@@ -335,7 +358,7 @@ export function Cover({ book }: CoverProps) {
   return (
     <div
       aria-hidden="true"
-      className="cover"
+      className="cover illustrated"
       style={{ backgroundColor, color }}
     >
       <div className="print">

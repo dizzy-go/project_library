@@ -7,4 +7,5 @@
 !tests/**
 !site/
 !site/*
+!site/covers/*.jpg
 site/node_modules/

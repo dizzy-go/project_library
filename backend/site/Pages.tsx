@@ -1,4 +1,11 @@
-import { ArrowLeft, ArrowRight, BookOpen, BookX } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  BookX,
+  ExternalLink,
+} from "lucide-react";
+import { picturedEdition } from "./editions";
 import { Cover } from "./Cover";
 import { ReserveButton } from "./Catalog";
 import { synopsis } from "./notes";
@@ -102,6 +109,7 @@ export function Home({ reader }: { reader: Reader }) {
 export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
   const { books } = reader;
   const about = synopsis(book);
+  const edition = picturedEdition(book);
   const related =
     books
       ?.filter((b) => b.author === book.author && b.id !== book.id)
@@ -151,6 +159,23 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
               </div>
               <ReserveButton reader={reader} book={book} />
             </div>
+            {edition && (
+              <p className="edition-credit">
+                У библиотечного экземпляра обложка может отличаться.{" "}
+                <a
+                  href={edition.source}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={
+                    "Источник обложки, ISBN " +
+                    edition.isbn +
+                    " (в новой вкладке)"
+                  }
+                >
+                  Источник обложки <ExternalLink aria-hidden />
+                </a>
+              </p>
+            )}
           </div>
         </article>
       </div>
