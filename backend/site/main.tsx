@@ -1,12 +1,98 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, type MouseEvent } from "react";
-import { UserRound, LogOut } from "lucide-react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  Bookmark,
+  House,
+  Library,
+  LogOut,
+  Menu,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useReader, home, catalog, reservations, bookUrl } from "./reader";
 import { Home, BookPage, Missing } from "./Pages";
 import { Catalog } from "./Catalog";
 import { Reservations } from "./Reservations";
 import { ReaderDialog } from "./ReaderDialog";
 import "./style.css";
+
+function Navigation({ path, active }: { path: string; active: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const compact = window.matchMedia("(max-width: 760px)");
+    const close = () => setExpanded(false);
+    function outside(event: Event) {
+      if (!nav.current?.contains(event.target as Node)) close();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        close();
+        toggle.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    compact.addEventListener("change", close);
+    window.addEventListener("popstate", close);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+      compact.removeEventListener("change", close);
+      window.removeEventListener("popstate", close);
+    };
+  }, [expanded]);
+
+  return (
+    <nav ref={nav} aria-label="Разделы библиотеки">
+      <button
+        ref={toggle}
+        className="menu-toggle"
+        aria-label={expanded ? "Закрыть меню" : "Открыть меню"}
+        aria-expanded={expanded}
+        aria-controls="section-links"
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? <X aria-hidden /> : <Menu aria-hidden />}
+      </button>
+      <div
+        id="section-links"
+        className="nav-links"
+        onClick={() => setExpanded(false)}
+      >
+        <a href={home} aria-current={path === home ? "page" : undefined}>
+          <House aria-hidden />
+          Главная
+        </a>
+        <a
+          href={catalog}
+          aria-current={
+            path === catalog
+              ? "page"
+              : path.startsWith("/site/books/")
+                ? "location"
+                : undefined
+          }
+        >
+          <Library aria-hidden />
+          Каталог
+        </a>
+        <a
+          href={reservations}
+          aria-current={path === reservations ? "page" : undefined}
+        >
+          <Bookmark aria-hidden />
+          Мои брони{active > 0 && <b>{active}</b>}
+        </a>
+      </div>
+    </nav>
+  );
+}
 
 function App() {
   const reader = useReader();
@@ -55,22 +141,7 @@ function App() {
           <a className="brand" href={home}>
             БиблиоУчёт
           </a>
-          <nav aria-label="Разделы библиотеки">
-            <a href={home} aria-current={isHome ? "page" : undefined}>
-              Главная
-            </a>
-            <a
-              href={catalog}
-              aria-current={
-                path === catalog ? "page" : detail ? "location" : undefined
-              }
-            >
-              Каталог
-            </a>
-            <a href={reservations} aria-current={mine ? "page" : undefined}>
-              Мои брони{active > 0 && <b>{active}</b>}
-            </a>
-          </nav>
+          <Navigation path={path} active={active} />
           {me ? (
             <button className="account" disabled={busy} onClick={logout}>
               <LogOut aria-hidden />

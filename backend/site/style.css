@@ -148,7 +148,16 @@ nav,
 }
 nav {
   align-self: stretch;
+  align-items: stretch;
   gap: 32px;
+}
+.nav-links {
+  display: flex;
+  gap: inherit;
+}
+.menu-toggle,
+.nav-links .lucide {
+  display: none;
 }
 nav a {
   height: 100%;
@@ -768,11 +777,6 @@ form .primary {
     display: none;
   }
 }
-@media (max-width: 760px) {
-  .brand {
-    justify-self: start;
-  }
-}
 @media (max-width: 1300px) {
   .shelf {
     column-gap: 24px;
@@ -827,18 +831,6 @@ form .primary {
 @media (max-width: 760px) {
   .wrap {
     width: calc(100% - 40px);
-  }
-  .bar {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 4px;
-    padding-top: 12px;
-  }
-  nav {
-    grid-column: 1/-1;
-    grid-row: 2;
-    justify-content: space-around;
-    min-height: 48px;
   }
   .account {
     font-size: 0.875rem;
@@ -1380,12 +1372,70 @@ a.primary:hover {
   }
 }
 @media (max-width: 760px) {
+  header {
+    position: relative;
+    z-index: 5;
+  }
   .bar {
-    gap: 4px;
+    min-height: 68px;
+    gap: 8px;
   }
   nav {
-    justify-content: space-between;
-    gap: 8px;
+    order: 1;
+    align-self: center;
+  }
+  .menu-toggle {
+    display: inline-flex;
+    width: 44px;
+  }
+  .menu-toggle .lucide {
+    width: 24px;
+    height: 24px;
+  }
+  .menu-toggle:hover,
+  .menu-toggle[aria-expanded="true"] {
+    color: var(--gold);
+    background: #ffffff12;
+  }
+  .nav-links {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    gap: 4px;
+    max-height: calc(100dvh - 68px);
+    overflow-y: auto;
+    background: var(--night);
+    border-block: 1px solid #ffffff24;
+    box-shadow: 0 8px 16px #0e162a26;
+    padding: 12px 20px 16px;
+  }
+  .menu-toggle[aria-expanded="true"] + .nav-links {
+    display: flex;
+  }
+  .nav-links a {
+    justify-content: flex-start;
+    height: auto;
+    min-height: 48px;
+    padding: 0 16px;
+    gap: 12px;
+    border-radius: var(--radius);
+  }
+  .nav-links .lucide {
+    display: block;
+  }
+  .nav-links a:hover,
+  .nav-links [aria-current] {
+    background: #ffffff0f;
+  }
+  .nav-links [aria-current]::after {
+    inset: 12px auto 12px 0;
+    height: auto;
+    width: 3px;
+    border-radius: 2px;
+  }
+  .nav-links b {
+    margin-left: auto;
   }
   .hero {
     background-size: min(100%, 520px) auto;
@@ -1490,14 +1540,10 @@ a.primary:hover {
   .strip h3 {
     margin-top: 12px;
   }
-  nav a {
-    font-size: 0.9375rem;
-  }
 }
 @media (max-width: 380px) {
-  nav a {
-    font-size: 0.875rem;
-    gap: 4px;
+  .nav-links {
+    padding-inline: 12px;
   }
   .book-info dd {
     font-size: 0.9rem;
