@@ -71,18 +71,26 @@ export async function reserve(actor: number, reader: string, body: unknown) {
   });
 }
 // A replayable snapshot also includes returns that have left the staff queue.
-export async function reservationLoans() {
-  const { rows } = await pool.query(`
+export async function reservationLoans(localExchange = false) {
+  // Only the local Docker job includes direct issues. Imported CSV history
+  // has no issuing employee and is never replayed into the operational base.
+  const { rows } = await pool.query(
+    `
     select h.id as reservation_id, l.external_loan_id, l.reader_id, l.book_code,
            l.issue_date, l.due_date, l.return_date
-    from reservation h join loan l on l.loan_id=h.loan_id
-    where h.state='issued'
-    order by l.issue_date,l.loan_id`);
+    from loan l left join reservation h on l.loan_id=h.loan_id
+    where h.state='issued' or ($1 and h.id is null and l.issued_by is not null)
+    order by l.issue_date,l.loan_id`,
+    [localExchange],
+  );
   // Read after loans so every new loan's reader is included, even on first sync.
-  const readers = await pool.query(`
+  const readers = await pool.query(
+    `
     select r.reader_id,r.fio,r.group_name,u.phone,u.email
-    from reader r join app_user u using(reader_id)
-    where u.role='reader' and u.phone is not null order by r.reader_id`);
+    from reader r left join app_user u using(reader_id)
+    where $1 or (u.role='reader' and u.phone is not null) order by r.reader_id`,
+    [localExchange],
+  );
   return { items: rows, readers: readers.rows };
 }
 export async function reservations(reader: string | null) {

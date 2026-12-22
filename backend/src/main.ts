@@ -3,11 +3,18 @@ import { demo } from "./import.js";
 import { write } from "./users.js";
 import { app } from "./app.js";
 import { refresh } from "./loans.js";
+import { reservationLoans } from "./reservations.js";
 const [, , cmd, role, login, full_name] = process.argv;
 try {
   if (cmd === "migrate") await migrate();
   else if (cmd === "demo") await demo();
-  else if (cmd === "user")
+  else if (cmd === "sync-local") {
+    const db = new URL(process.env.DATABASE_URL!);
+    if (db.hostname !== "db" || db.pathname !== "/biblioweb")
+      throw Error("Local portal database required");
+    const snapshot = await reservationLoans(true);
+    process.stdout.write(JSON.stringify({ version: 1, ...snapshot }));
+  } else if (cmd === "user")
     await write(null, "users", {
       login,
       role,

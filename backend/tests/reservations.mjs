@@ -186,6 +186,34 @@ await isolated(async () => {
       (await call("reservations", account.token)).items[0].state,
       "returned",
     );
+    const { reservationLoans } = await import("../dist/reservations.js");
+    const direct = await call(
+      "loans",
+      staff,
+      {
+        book_code: "i",
+        reader_id: other === a ? "a" : "b",
+      },
+      201,
+    );
+    const local = await reservationLoans(true);
+    assert.equal(local.readers.length, 3);
+    assert.equal(local.items.length, synced.items.length + 1);
+    const findDirect = (data) =>
+      data.items.find(
+        (row) => row.external_loan_id === direct.external_loan_id,
+      );
+    assert.equal(findDirect(local).reservation_id, null);
+    assert.equal(findDirect(await reservationLoans()), undefined);
+    await call("loans/" + direct.loan_id + "/return", staff, {});
+    assert.ok(findDirect(await reservationLoans(true)).return_date);
+    await pool.query(`insert into loan(external_loan_id,reader_id,book_code,
+        issue_date,due_date,return_date,status)
+      values ('archive','a','i','2020-01-01','2020-01-15','2020-01-02','returned')`);
+    assert.equal(
+      (await reservationLoans(true)).items.length,
+      local.items.length,
+    );
     console.log(
       "OK: signup, contact uniqueness, rollback, both logins, reader sync and loan",
     );
