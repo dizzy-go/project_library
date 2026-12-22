@@ -23,6 +23,29 @@ export type Account = {
   role: string;
   full_name: string;
 };
+export const home = "/site/";
+export const catalog = "/site/catalog";
+export const reservations = "/site/reservations";
+export const bookUrl = (book: Book) =>
+  "/site/books/" + encodeURIComponent(book.id);
+function currentPath() {
+  const path = location.pathname.replace(/\/$/, "");
+  if (path === "/site") return home;
+  if (/^\/site\/books\/[^/]+$/.test(path)) {
+    try {
+      return (
+        "/site/books/" +
+        encodeURIComponent(
+          decodeURIComponent(path.slice("/site/books/".length)),
+        )
+      );
+    } catch {
+      // An incomplete percent escape is an invalid book link.
+      return path;
+    }
+  }
+  return path;
+}
 
 type Action =
   | { mode: "login"; book?: Book }
@@ -64,7 +87,8 @@ export function useReader() {
   const [books, setBooks] = useState<Book[] | null>(null);
   const [holds, setHolds] = useState<Hold[] | null>(null);
   const [me, setMe] = useState<Account | null>(null);
-  const [mine, setMine] = useState(false);
+  const [path, setPath] = useState(currentPath);
+  const mine = path === reservations;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
@@ -127,16 +151,39 @@ export function useReader() {
     setFormError("");
     setAction(next);
   }
-  function go(toMine: boolean) {
-    setMine(toMine);
+  function navigate(url: string) {
+    if (url !== location.pathname) {
+      history.replaceState({ top: window.scrollY }, "");
+      history.pushState(null, "", url);
+      setPath(currentPath());
+    }
+    window.scrollTo(0, 0);
+    document.querySelector("main")?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    function back(event: PopStateEvent) {
+      setPath(currentPath());
+      open(null);
+      setNotice(null);
+      requestAnimationFrame(() => window.scrollTo(0, event.state?.top ?? 0));
+    }
+    window.addEventListener("popstate", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      history.scrollRestoration = previous;
+    };
+  }, []);
+  function go(url: string) {
+    navigate(url);
     setNotice(null);
-    if (toMine && !me && !sessionStorage.getItem("ticket"))
+    if (url === reservations && !me && !sessionStorage.getItem("ticket"))
       open({ mode: "login" });
     else void refresh();
-    window.scrollTo(0, 0);
   }
   function reserve(book: Book) {
-    if (reserved(book)) go(true);
+    if (reserved(book)) go(reservations);
     else open({ mode: me ? "confirm" : "login", book });
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -160,25 +207,24 @@ export function useReader() {
         sessionStorage.setItem("ticket", user.token);
         setMe(user);
         if (action.mode === "register" && !action.book) {
-          setMine(true);
-          window.scrollTo(0, 0);
+          navigate(reservations);
         }
         open(action.book ? { mode: "confirm", book: action.book } : null);
       } else if (action.mode === "confirm") {
         if (!current || !me) return;
         if (reserved(current)) {
           open(null);
-          go(true);
+          go(reservations);
           return;
         }
         if (!current.available.length) return;
         const h = await request<{ id: number }>("reservations", {
           book_code: current.available[0],
+          days: Number(new FormData(event.currentTarget).get("days")),
         });
         setNotice({ id: h.id, state: "held" });
-        setMine(true);
+        navigate(reservations);
         open(null);
-        window.scrollTo(0, 0);
       } else {
         await request("reservations/" + action.hold.id + "/cancel", {});
         setNotice({ id: action.hold.id, state: "cancelled" });
@@ -206,7 +252,7 @@ export function useReader() {
       version.current++;
       sessionStorage.removeItem("ticket");
       clearAccount();
-      setMine(false);
+      if (mine) navigate(catalog);
       setBusy(false);
     }
   }
@@ -215,6 +261,7 @@ export function useReader() {
     holds,
     me,
     mine,
+    path,
     busy,
     error,
     formError,

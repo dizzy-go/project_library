@@ -4,6 +4,7 @@ import express, {
   type ErrorRequestHandler,
 } from "express";
 import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
 import cors from "cors";
 import { z } from "zod";
 import { pool, check, audit, Problem, today } from "./db.js";
@@ -23,6 +24,25 @@ export const app = express(),
   api = express.Router();
 app.disable("x-powered-by");
 app.use(express.static("public"));
+// Serve the React entry point for bookmarks and refreshes, including our 404 page.
+app.get(/^\/site\/.*$/, async (req, res, next) => {
+  const entry = resolve("public/site/index.html");
+  if (!existsSync(entry) || req.path.startsWith("/site/assets/")) return next();
+  const path = req.path.replace(/\/$/, "");
+  let status = 404;
+  if (path === "/site/catalog" || path === "/site/reservations") status = 200;
+  else if (/^\/site\/books\/[^/]+$/.test(path)) {
+    try {
+      const id = decodeURIComponent(path.slice("/site/books/".length));
+      const { items } = await catalogue();
+      if (items.some((book) => book.id === id)) status = 200;
+    } catch (error) {
+      // On database failure the client offers a retry instead of a missing book.
+      if (!(error instanceof URIError)) status = 503;
+    }
+  }
+  res.set("Cache-Control", "no-store").status(status).sendFile(entry);
+});
 app.get("/", (_, res) => {
   if (process.env.VERCEL || existsSync("public/site/index.html"))
     return res.redirect("/site/");

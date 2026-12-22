@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { isolated } from "./db.mjs";
 process.env.JWT_SECRET = randomUUID();
 await isolated(async () => {
@@ -33,6 +34,22 @@ await isolated(async () => {
     await pool.query(
       "insert into reader(reader_id,fio,group_name) values ('a','Анна','01'),('b','Борис','02');insert into book(book_code,title,author,year,udk) values ('i','Тест','Автор',2000,'82'),('j','Тест','Автор',2000,'82')",
     );
+    if (existsSync("public/site/index.html")) {
+      for (const [path, status] of [
+        ["", 200],
+        ["catalog", 200],
+        ["reservations", 200],
+        ["books/i", 200],
+        ["books/unknown", 404],
+        ["books/", 404],
+        ["missing", 404],
+      ]) {
+        const page = await fetch(new URL("/site/" + path, url));
+        assert.equal(page.status, status, path);
+        assert.match(await page.text(), /id="root"/);
+      }
+      console.log("OK: reader routes, direct book links and HTML 404");
+    }
     async function login(login, role = "reader") {
       const password = randomUUID();
       await write(null, "users", {
@@ -49,6 +66,22 @@ await isolated(async () => {
       staff = await login("staff", "librarian");
     await call("readers", a, undefined, 403);
     await call("reservations", a, { reader_id: "b", book_code: "i" }, 422);
+    for (const days of [0, -1, 31, 1.5, "7", null])
+      await call("reservations", a, { book_code: "i", days }, 422);
+    function checkDuration(hold, days) {
+      assert.equal(
+        Date.parse(hold.expires_at) - Date.parse(hold.created_at),
+        days * 86400000,
+      );
+    }
+    const short = await call(
+      "reservations",
+      a,
+      { book_code: "i", days: 1 },
+      201,
+    );
+    checkDuration(short, 1);
+    await call("reservations/" + short.id + "/cancel", a, {});
     const pair = await Promise.all(
       [a, b].map((t) => call("reservations", t, { book_code: "i" }, 0)),
     );
@@ -57,6 +90,7 @@ await isolated(async () => {
       owner = [a, b][idx],
       other = [a, b][1 - idx];
     const path = "reservations/" + pair[idx].id;
+    checkDuration(pair[idx], 2);
     assert.deepEqual((await call("catalog")).items[0].available, ["j"]);
     assert.equal((await call("reservations", other)).items.length, 0);
     await call(path + "/cancel", other, {}, 409);
@@ -163,9 +197,10 @@ await isolated(async () => {
     const hold = await call(
       "reservations",
       account.token,
-      { book_code: "j" },
+      { book_code: "j", days: 30 },
       201,
     );
+    checkDuration(hold, 30);
     assert.equal(hold.reader_id, account.reader_id);
     const issued = await call(
       "reservations/" + hold.id + "/issue",

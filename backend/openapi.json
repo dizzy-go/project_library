@@ -2621,7 +2621,7 @@
         }
       },
       "post": {
-        "summary": "Читатель. Занять экземпляр на 48 часов",
+        "summary": "Читатель. Забронировать экземпляр на срок от 1 до 30 дней",
         "responses": {
           "201": {
             "description": "Успех",
@@ -2679,6 +2679,13 @@
                 "properties": {
                   "book_code": {
                     "type": "string"
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30,
+                    "default": 2,
+                    "description": "Срок бронирования в сутках до получения книги"
                   }
                 },
                 "required": [

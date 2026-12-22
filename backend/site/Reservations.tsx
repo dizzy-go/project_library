@@ -1,5 +1,5 @@
 import { Bookmark, RefreshCw } from "lucide-react";
-import type { Reader } from "./reader";
+import { catalog, reservations, bookUrl, type Reader } from "./reader";
 import { Cover } from "./Cover";
 
 const labels = {
@@ -55,9 +55,12 @@ export function Reservations({ reader }: ReservationsProps) {
         <div className="empty">
           <Bookmark aria-hidden />
           <h2>
-            {me ? "У вас пока нет броней" : "Войдите по читательскому билету"}
+            {me ? "У вас пока нет броней" : "Войдите, чтобы увидеть свои брони"}
           </h2>
-          <button className="primary" onClick={() => go(!me)}>
+          <button
+            className="primary"
+            onClick={() => go(me ? catalog : reservations)}
+          >
             {me ? "Открыть каталог" : "Войти"}
           </button>
         </div>
@@ -73,7 +76,7 @@ export function Reservations({ reader }: ReservationsProps) {
               <small>
                 Бронь №{h.id} · Экземпляр {h.book_code}
               </small>
-              <h2>{h.title}</h2>
+              <h2>{book ? <a href={bookUrl(book)}>{h.title}</a> : h.title}</h2>
               <p>{h.author}</p>
             </div>
             <div className="status">

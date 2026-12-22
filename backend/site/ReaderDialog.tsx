@@ -1,9 +1,47 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { Clock3, X } from "lucide-react";
 import type { Reader } from "./reader";
 import { Cover } from "./Cover";
 
 type ReaderDialogProps = Readonly<{ reader: Reader }>;
+function Term() {
+  const [days, setDays] = useState(2);
+  const end = new Date(Date.now() + days * 86400000).toLocaleString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Moscow",
+  });
+  const plural = new Intl.PluralRules("ru");
+  return (
+    <>
+      <label>
+        Срок брони
+        <select
+          name="days"
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+        >
+          {Array.from({ length: 30 }, (_, index) => {
+            const n = index + 1;
+            const unit = plural.select(n);
+            return (
+              <option key={n} value={n}>
+                {n} {unit === "one" ? "день" : unit === "few" ? "дня" : "дней"}
+              </option>
+            );
+          })}
+        </select>
+      </label>
+      <p className="hint" aria-live="polite">
+        <Clock3 aria-hidden />
+        Заберите книгу до {end} (мск). При получении покажите читательский
+        билет.
+      </p>
+    </>
+  );
+}
 export function ReaderDialog({ reader }: ReaderDialogProps) {
   const {
     me,
@@ -165,11 +203,7 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
               <p>
                 Билет {me?.reader_id} · Экземпляр {current?.available[0]}
               </p>
-              <p className="hint">
-                <Clock3 aria-hidden />
-                Книга будет ждать вас 48 часов. Для получения покажите билет
-                библиотекарю.
-              </p>
+              <Term />
             </>
           )}
           {formError && <p role="alert">{formError}</p>}

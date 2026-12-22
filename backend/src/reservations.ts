@@ -12,7 +12,13 @@ export async function catalogue() {
   return { items: rows };
 }
 export async function reserve(actor: number, reader: string, body: unknown) {
-  const { book_code: b } = z.object({ book_code: code }).strict().parse(body);
+  const { book_code: b, days } = z
+    .object({
+      book_code: code,
+      days: z.number().int().min(1).max(30).default(2),
+    })
+    .strict()
+    .parse(body);
   return tx(actor, "reserve", async (c) => {
     await c.query("select pg_advisory_xact_lock_shared(8082)");
     const r = (
@@ -62,8 +68,8 @@ export async function reserve(actor: number, reader: string, body: unknown) {
     );
     const row = (
       await c.query(
-        "insert into reservation(reader_id,book_code) values($1,$2) returning *",
-        [reader, b],
+        "insert into reservation(reader_id,book_code,expires_at) values($1,$2,now()+$3::int*interval '24 hours') returning *",
+        [reader, b, days],
       )
     ).rows[0];
     await audit(c, actor, "reserve", "reservation/" + row.id);

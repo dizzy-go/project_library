@@ -9,16 +9,38 @@ import {
   X,
 } from "lucide-react";
 import { Cover } from "./Cover";
-import type { Reader } from "./reader";
+import { bookUrl, catalog, type Reader, type Book } from "./reader";
+
+export function ReserveButton({
+  reader,
+  book,
+}: {
+  reader: Reader;
+  book: Book;
+}) {
+  const held = reader.reserved(book);
+  return (
+    <button
+      className={"reserve" + (held ? " held" : "")}
+      disabled={reader.busy || (!book.available.length && !held)}
+      aria-describedby={"title-" + book.id}
+      onClick={() => reader.reserve(book)}
+    >
+      {held ? <Check aria-hidden /> : <Bookmark aria-hidden />}
+      {held ? "Моя бронь" : "Забронировать"}
+    </button>
+  );
+}
 
 const normalize = (value: string) => value.toLowerCase().replaceAll("ё", "е");
 type CatalogProps = Readonly<{ reader: Reader }>;
 export function Catalog({ reader }: CatalogProps) {
-  const { books, reserve, reserved, error, busy } = reader;
+  const { books, error } = reader;
   const [query, setQuery] = useState("");
   const [inStock, setStock] = useState(false);
   const [sort, setSort] = useState("catalog");
   const search = useRef<HTMLInputElement>(null);
+  if (reader.path !== catalog) return null;
   const term = normalize(query.trim());
   const filtered = (books ?? []).filter(
     (b) =>
@@ -35,11 +57,10 @@ export function Catalog({ reader }: CatalogProps) {
     search.current?.focus();
   }
   return (
-    <div hidden={reader.mine}>
-      <section className="hero">
+    <>
+      <section className="catalog-banner">
         <div className="wrap">
-          <h1>Каталог библиотеки</h1>
-          <p>Выберите книгу и забронируйте её на 48 часов</p>
+          <h1>Каталог</h1>
           <div className="search" role="search">
             <Search aria-hidden />
             <input
@@ -114,34 +135,27 @@ export function Catalog({ reader }: CatalogProps) {
         )}
         <div className="shelf">
           {filtered.map((book) => {
-            const held = reserved(book);
             const available = book.available.length;
             return (
               <article key={book.id}>
                 <Cover book={book} />
                 <div className="details">
-                  <h3 id={"title-" + book.id}>{book.title}</h3>
+                  <h3 id={"title-" + book.id}>
+                    <a href={bookUrl(book)}>{book.title}</a>
+                  </h3>
                   <p>{book.author}</p>
                   <small className={available ? "stock" : ""}>
                     {available
                       ? "В наличии · " + available + " из " + book.copies
                       : "Все экземпляры заняты"}
                   </small>
-                  <button
-                    className={"reserve" + (held ? " held" : "")}
-                    disabled={busy || (!available && !held)}
-                    aria-describedby={"title-" + book.id}
-                    onClick={() => reserve(book)}
-                  >
-                    {held ? <Check aria-hidden /> : <Bookmark aria-hidden />}
-                    {held ? "Моя бронь" : "Забронировать"}
-                  </button>
+                  <ReserveButton reader={reader} book={book} />
                 </div>
               </article>
             );
           })}
         </div>
       </div>
-    </div>
+    </>
   );
 }

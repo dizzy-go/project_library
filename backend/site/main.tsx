@@ -1,7 +1,8 @@
 import { createRoot } from "react-dom/client";
-import { useState } from "react";
-import { LibraryBig, Bookmark, UserRound, LogOut } from "lucide-react";
-import { useReader } from "./reader";
+import { useEffect, type MouseEvent } from "react";
+import { UserRound, LogOut } from "lucide-react";
+import { useReader, home, catalog, reservations, bookUrl } from "./reader";
+import { Home, BookPage, Missing } from "./Pages";
 import { Catalog } from "./Catalog";
 import { Reservations } from "./Reservations";
 import { ReaderDialog } from "./ReaderDialog";
@@ -13,35 +14,62 @@ function App() {
   const active =
     holds?.filter((h) => h.state === "held" || h.state === "issued").length ??
     0;
-  const [catalogKey, resetCatalog] = useState(0);
+  const { path, books } = reader;
+  const isHome = path === home;
+  const detail = /^\/site\/books\/[^/]+$/.test(path);
+  const book = detail ? books?.find((b) => bookUrl(b) === path) : undefined;
+  const title = isHome
+    ? "Главная"
+    : mine
+      ? "Мои брони"
+      : path === catalog
+        ? "Каталог"
+        : detail
+          ? (book?.title ?? (books ? "Книга не найдена" : "Книга"))
+          : "Страница не найдена";
+  useEffect(() => {
+    document.title = title + " — БиблиоУчёт";
+  }, [title]);
+  function follow(e: MouseEvent) {
+    if (
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.metaKey
+    )
+      return;
+    const link = (e.target as Element).closest<HTMLAnchorElement>(
+      "a[href^='/site/']",
+    );
+    if (link) {
+      e.preventDefault();
+      go(link.pathname);
+    }
+  }
   return (
     <>
-      <header>
+      <header onClick={follow}>
         <div className="wrap bar">
-          <button
-            className="brand"
-            onClick={() => {
-              go(false);
-              resetCatalog((n) => n + 1);
-            }}
-          >
+          <a className="brand" href={home}>
             БиблиоУчёт
-          </button>
+          </a>
           <nav aria-label="Разделы библиотеки">
-            <button
-              aria-current={!mine ? "page" : undefined}
-              onClick={() => go(false)}
+            <a href={home} aria-current={isHome ? "page" : undefined}>
+              Главная
+            </a>
+            <a
+              href={catalog}
+              aria-current={
+                path === catalog ? "page" : detail ? "location" : undefined
+              }
             >
-              <LibraryBig aria-hidden />
               Каталог
-            </button>
-            <button
-              aria-current={mine ? "page" : undefined}
-              onClick={() => go(true)}
-            >
-              <Bookmark aria-hidden />
+            </a>
+            <a href={reservations} aria-current={mine ? "page" : undefined}>
               Мои брони{active > 0 && <b>{active}</b>}
-            </button>
+            </a>
           </nav>
           {me ? (
             <button className="account" disabled={busy} onClick={logout}>
@@ -69,7 +97,7 @@ function App() {
           )}
         </div>
       </header>
-      <main>
+      <main onClick={follow} tabIndex={-1}>
         {error && (
           <div className="wrap">
             <p role="alert">
@@ -77,8 +105,22 @@ function App() {
             </p>
           </div>
         )}
-        <Catalog key={catalogKey} reader={reader} />
+        {isHome && <Home reader={reader} />}
+        <Catalog reader={reader} />
         {mine && <Reservations reader={reader} />}
+        {detail &&
+          (book ? (
+            <BookPage book={book} reader={reader} />
+          ) : books ? (
+            <Missing book />
+          ) : (
+            !error && (
+              <p className="empty" role="status">
+                Загружаем книгу…
+              </p>
+            )
+          ))}
+        {!isHome && !mine && !detail && path !== catalog && <Missing />}
       </main>
       <ReaderDialog reader={reader} />
     </>
