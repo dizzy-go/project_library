@@ -21,7 +21,9 @@ import { Home, BookPage, Missing } from "./Pages";
 import { Catalog } from "./Catalog";
 import { Reservations } from "./Reservations";
 import { ReaderDialog } from "./ReaderDialog";
+import { ThemePicker } from "./ThemePicker";
 import "./style.css";
+import "./themes.css";
 
 function Navigation({ path, active }: { path: string; active: number }) {
   const [expanded, setExpanded] = useState(false);
@@ -147,6 +149,7 @@ function App() {
             БиблиоУчёт
           </a>
           <Navigation path={path} active={active} />
+          <ThemePicker />
           {me ? (
             <button className="account" disabled={busy} onClick={logout}>
               <LogOut aria-hidden />

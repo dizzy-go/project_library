@@ -935,7 +935,7 @@ form .primary {
   }
   .account .lucide,
   .reserve .lucide,
-  .heading .lucide {
+  .heading .text-link .lucide {
     display: none;
   }
   .toggle,

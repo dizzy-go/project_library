@@ -1,0 +1,283 @@
+/* Theme selection stays next to the section links, including the collapsed menu. */
+.bar {
+  gap: clamp(16px, 2.8vw, 48px);
+}
+.theme-picker {
+  position: relative;
+  z-index: 3;
+}
+.theme-toggle {
+  border: 1px solid #ffffff47;
+  padding-inline: 12px;
+  color: var(--gold);
+}
+.theme-toggle .lucide-chevron-down {
+  width: 16px;
+}
+.theme-toggle[aria-expanded="true"],
+.theme-toggle:hover,
+#themes button:hover,
+#themes [aria-pressed="true"] {
+  background: #ffffff14;
+}
+#themes {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: var(--night);
+  border: 1px solid #ffffff40;
+  border-radius: calc(var(--radius) + 4px);
+  padding: 8px;
+  width: 208px;
+  box-shadow: 0 12px 30px #03092655;
+}
+#themes button {
+  width: 100%;
+  justify-content: flex-start;
+  font-weight: 500;
+  gap: 12px;
+  padding-inline: 12px;
+}
+#themes .lucide-check {
+  margin-left: auto;
+}
+#themes [aria-pressed="true"] {
+  color: var(--gold);
+}
+@media (max-width: 1090px) {
+  .theme-toggle {
+    width: 44px;
+    padding: 0;
+  }
+  .theme-toggle span,
+  .theme-toggle .lucide-chevron-down {
+    display: none;
+  }
+  .bar,
+  nav {
+    gap: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .bar {
+    gap: 6px;
+  }
+  .theme-picker {
+    order: 1;
+  }
+  .bar nav {
+    order: 2;
+  }
+  .theme-toggle {
+    border: 0;
+  }
+  .brand {
+    gap: 6px;
+    font-size: 1.32rem;
+  }
+  .account {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 420px) {
+  .bar {
+    gap: 2px;
+  }
+  .account .lucide {
+    display: none;
+  }
+  .brand {
+    font-size: 1.18rem;
+  }
+  .brand::before {
+    width: 24px;
+  }
+}
+@media (max-width: 360px) {
+  .brand::before {
+    display: none;
+  }
+  .account {
+    padding-inline: 6px;
+  }
+}
+
+:root[data-theme="winter"] {
+  --night: #103453;
+  --gold: #a4efff;
+  --ink: #102e4c;
+  --muted: #45607b;
+  --blue: #095783;
+  --green: #08664e;
+  --paper: #f3faff;
+  --line: #c9deed;
+  --radius: 12px;
+  --scene: url("./winter.svg");
+}
+:root[data-theme="cyber"] {
+  color-scheme: dark;
+  --night: #0e0e22;
+  --paper: #121126;
+  --ink: #f6f5ff;
+  --muted: #b7bbd9;
+  --line: #393956;
+  --blue: #57f4ed;
+  --gold: #57f4ed;
+  --green: #69efb7;
+  --radius: 3px;
+  --display: "Segoe UI", system-ui, sans-serif;
+  --scene: url("./cyber.svg");
+}
+:is([data-theme="winter"], [data-theme="cyber"]) .hero {
+  background-image: var(--scene);
+  background-size: min(60vw, 1140px) auto;
+}
+:is([data-theme="winter"], [data-theme="cyber"]) .brand::before {
+  background: var(--gold);
+  mask: url("./mark.svg") center/contain no-repeat;
+}
+[data-theme="winter"] .hero p {
+  color: #daedfc;
+}
+[data-theme="winter"] .cta {
+  background: #ffda99;
+  box-shadow: 0 5px 20px #ffd28918;
+}
+[data-theme="winter"] .cta:hover {
+  background: #ffebbf;
+}
+[data-theme="winter"] .catalog-banner {
+  background-image: radial-gradient(
+    ellipse at right bottom,
+    #22708b,
+    transparent 70%
+  );
+}
+[data-theme="winter"] .display-cover {
+  background-color: #e2f1fc;
+}
+
+[data-theme="cyber"] .brand,
+[data-theme="cyber"] :is(h1, h2) {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+[data-theme="cyber"] .hero h1 {
+  font-size: clamp(2.2rem, 4.35vw, 4rem);
+  text-shadow: 2px 2px #ad257d;
+}
+[data-theme="cyber"] :is(header, .hero, .catalog-banner) {
+  border-bottom: 1px solid #75407c;
+}
+[data-theme="cyber"] .catalog-banner {
+  background-image:
+    repeating-linear-gradient(115deg, transparent 0 30px, #ac59de16 31px 32px),
+    linear-gradient(90deg, transparent, #331d50);
+}
+[data-theme="cyber"] .cta {
+  box-shadow: 4px 4px #ff52b8;
+  font-weight: 700;
+}
+[data-theme="cyber"] .cta:hover {
+  background: #bcfffb;
+}
+[data-theme="cyber"] nav [aria-current]::after {
+  background: #ff66c4;
+  box-shadow: 0 0 12px #fb20ab;
+}
+[data-theme="cyber"] nav b {
+  color: var(--night);
+}
+[data-theme="cyber"] :focus-visible,
+[data-theme="cyber"] .phone-field:focus-within,
+[data-theme="cyber"] .shelf h3 a:focus-visible:after {
+  outline-color: #ff87cf;
+}
+[data-theme="cyber"]
+  :is(
+    .search,
+    .order select,
+    .outline,
+    .reserve,
+    dialog,
+    form input,
+    form select,
+    .phone-field,
+    .display-cover,
+    .month,
+    .shelf-controls button
+  ) {
+  background-color: #201f3c;
+  border-color: #656688;
+}
+[data-theme="cyber"] dialog {
+  border: 1px solid #656688;
+  border-radius: 6px;
+}
+[data-theme="cyber"] .reserve:enabled {
+  border-color: #4bc5ca;
+}
+[data-theme="cyber"]
+  :is(
+    .outline:hover,
+    .search button:hover,
+    .close:hover,
+    .order select:hover,
+    .calendar button:enabled:hover,
+    .shelf-controls [aria-disabled="false"]:hover
+  ) {
+  background: #35355d;
+}
+[data-theme="cyber"]
+  :is(
+    .primary,
+    .reserve.held:enabled,
+    .reserve:enabled:hover,
+    .pickup .reserve:enabled,
+    .calendar button[aria-pressed="true"]:enabled
+  ) {
+  background: var(--blue);
+  color: var(--night);
+}
+[data-theme="cyber"]
+  :is(.primary, .pickup .reserve, .reserve.held):enabled:hover,
+[data-theme="cyber"] a.primary:hover {
+  background: #bdfffd;
+}
+[data-theme="cyber"] button:disabled:not(.calendar button) {
+  color: #a7acc7;
+  background: #262640;
+}
+[data-theme="cyber"] .calendar button:disabled {
+  color: #888cab;
+}
+[data-theme="cyber"] .toggle input:checked:before {
+  background: var(--night);
+}
+[data-theme="cyber"] .stock::before {
+  background: var(--green);
+}
+[data-theme="cyber"] .notice {
+  background: #123737;
+}
+[data-theme="cyber"] [role="alert"] {
+  color: #ffc9ee;
+  background: #461e3d;
+}
+[data-theme="cyber"] #phone-error {
+  color: #ffbce8;
+}
+@media (max-width: 760px) {
+  :is([data-theme="winter"], [data-theme="cyber"]) .hero {
+    background-size: min(100%, 560px) auto;
+  }
+  :is([data-theme="winter"], [data-theme="cyber"]) .hero .wrap {
+    padding-bottom: min(48vw, 270px);
+  }
+  [data-theme="cyber"] .hero h1 {
+    font-size: clamp(1.7rem, 8.5vw, 3rem);
+  }
+  :is([data-theme="winter"], [data-theme="cyber"]) .display-cover {
+    background: none;
+  }
+}
