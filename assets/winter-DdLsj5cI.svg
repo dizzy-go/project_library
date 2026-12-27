@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380">
+ <defs>
+  <radialGradient id="sky" cx="66%" cy="75%" r="65%">
+   <stop stop-color="#b3eef5"/><stop offset=".55" stop-color="#266892"/><stop offset="1" stop-color="#103453"/>
+  </radialGradient>
+  <linearGradient id="aurora" x2="0.22" y2="1">
+   <stop stop-color="#45efdf" stop-opacity="0"/><stop offset=".8" stop-color="#54f3dc" stop-opacity=".4"/><stop offset="1" stop-color="#79ffdc" stop-opacity=".8"/>
+  </linearGradient>
+  <linearGradient id="snow" x2=".22" y2="1"><stop stop-color="#f6feff"/><stop offset="1" stop-color="#80bde6"/></linearGradient>
+  <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffab61"/><stop offset="1" stop-color="#fff3ac"/></linearGradient>
+  <linearGradient id="fade"><stop stop-color="#103453"/><stop offset=".25" stop-color="#103453" stop-opacity="0"/></linearGradient>
+  <pattern id="flakes" width="157" height="93" patternUnits="userSpaceOnUse" fill="#d2f7ff">
+   <circle cx="7" cy="31" r="1.6"/><circle cx="28" cy="80" r="2"/><circle cx="84" cy="42" r="1"/><circle cx="127" cy="19" r="1.2"/><circle cx="77" cy="8" r="2.2"/><circle cx="133" cy="63" r="1.8"/>
+   <path d="M56 48v2m57 28v3m35-46v2M19 11v2" stroke="#fff" stroke-width="2"/>
+  </pattern>
+  <g id="fir">
+   <path d="M-4 0v-24h8V0" fill="#193659"/>
+   <path fill="#154365" d="M0-131l18 47-8-3 19 39-12-4 22 42-39-8-39 8 22-42-12 4 19-39-8 3z"/>
+   <path fill="url(#snow)" d="M0-134l15 42-15-9-15 9zm-9 49 9-5 10 5 15 28L0-69l-25 12zm-8 35 17-8 17 8 19 32L0-33l-36 15z"/>
+  </g>
+  <g id="pair"><use href="#fir" transform="translate(-32) scale(.66)"/><use href="#fir"/></g>
+  <g id="arch">
+   <path d="M0 0v-39a12 12 0 0 1 24 0V0Z" fill="url(#glass)" stroke="#173858" stroke-width="4"/>
+   <path d="M12-51V0M0-31h24" stroke="#965344" stroke-width="2"/>
+   <path d="M-4 1h32" stroke="#e0f6ff" stroke-width="4"/>
+  </g>
+  <g id="wing">
+   <path d="M0 0v-95h156V0" fill="#396992"/>
+   <path d="M-6-94l28-28h134v28" fill="#1e4568"/>
+   <path d="M-6-96l28-28h134M-8-91h166" fill="none" stroke="#defbff" stroke-width="7"/>
+   <use href="#arch" x="14" y="-19"/><use href="#arch" x="60" y="-19"/><use href="#arch" x="106" y="-19"/>
+  </g>
+  <g id="lamp">
+   <circle cy="-79" r="32" fill="#ffd388" opacity=".17"/>
+   <path d="M0 0v-69" stroke="#113255" stroke-width="5"/>
+   <path fill="#ffda88" stroke="#113255" stroke-width="3" d="M-6-66l-4-22 10-9 10 9-4 22z"/>
+   <path d="M-13-87L0-99l13 12" fill="#163658" stroke="#e4faff" stroke-width="3"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h820v380H0z"/>
+ <path fill="url(#aurora)" d="M86 200Q260 3 449 63T820 0v60C625 228 391-4 86 200"/>
+ <path fill="url(#aurora)" opacity=".6" d="M215 170Q408 9 530 64T820 21v93C590 179 404 30 215 170"/>
+ <circle cx="612" cy="110" r="87" fill="#fff" opacity=".09"/><circle cx="612" cy="110" r="65" fill="#fff5cf"/>
+ <path fill="#639dc0" d="M0 340l263-144 30 12 83-47 169 66 137-74 35 17 103-45v255H0"/>
+ <g opacity=".8"><use href="#pair" x="225" y="310"/><use href="#pair" x="698" y="281"/><use href="#pair" x="790" y="244"/></g>
+ <use href="#wing" x="256" y="310"/><use href="#wing" transform="translate(679 310) scale(-1 1)"/>
+ <path d="M380 196v-12q0-67 88-76 88 9 88 76v12" fill="#163657"/>
+ <path d="M380 186q0-69 88-78 88 9 88 78-27-67-88-67t-88 67" fill="#e1fbff"/>
+ <path d="M468 116q-47 22-47 70m47-70q47 22 47 70m-47-70v70" stroke="#79b8df" stroke-width="4" fill="none"/>
+ <path d="M468 111V71" stroke="#173858" stroke-width="4"/><circle cx="468" cy="74" r="5" fill="#ffdc87"/>
+ <path fill="#21507a" d="M365 195l103-42 103 42v117H365z"/>
+ <path d="M351 197l117-47 117 47m-230 6h226" fill="none" stroke="#daf5ff" stroke-width="9"/>
+ <circle cx="468" cy="181" r="13" fill="#ffdf91"/><path d="M468 171v10l7 3" fill="none" stroke="#224065" stroke-width="2"/>
+ <use href="#arch" transform="translate(448 301) scale(1.65)"/>
+ <use href="#arch" x="395" y="279"/><use href="#arch" x="517" y="279"/>
+ <path d="M377 213v81m55-81v81m72-81v81m55-81v81" stroke="#c1e6fa" stroke-width="13"/>
+ <path d="M360 298h216m-226 9h236m-245 9h254" stroke="#e7faff" stroke-width="6"/>
+ <path fill="url(#snow)" d="M0 359Q189 270 344 312T820 274v106H0"/>
+ <path fill="#def5ff" d="M452 318q-89 16 6 29t-62 33h153q54-25-47-36t-16-26"/>
+ <use href="#pair" transform="translate(289 336) scale(1.48)"/><use href="#pair" transform="translate(747 338) scale(1.73)"/>
+ <use href="#lamp" x="370" y="341"/><use href="#lamp" x="581" y="341"/>
+ <path d="M0 380q182-47 364-14T820 329v51" fill="#84bfe7"/>
+ <use href="#pair" transform="translate(818 389) scale(1.25)"/><use href="#fir" x="175" y="371"/>
+ <path fill="url(#flakes)" opacity=".8" d="M0 0h820v380H0z"/>
+ <path fill="url(#fade)" d="M0 0h820v380H0z"/>
+</svg>
