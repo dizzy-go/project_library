@@ -1,31 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.21">
-<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"><ChildItems>
-<Button name="КнопкаВойти" id="1"><Type>CommandBarButton</Type><CommandName>Form.Command.Войти</CommandName></Button>
-<Button name="КнопкаОбновить" id="2"><Type>CommandBarButton</Type><CommandName>Form.Command.Обновить</CommandName></Button>
-<Button name="КнопкаВыдать" id="3"><Type>CommandBarButton</Type><CommandName>Form.Command.Выдать</CommandName></Button>
-<Button name="КнопкаВернуть" id="4"><Type>CommandBarButton</Type><CommandName>Form.Command.Вернуть</CommandName></Button>
-<Button name="КнопкаСнять" id="5"><Type>CommandBarButton</Type><CommandName>Form.Command.Снять</CommandName></Button>
-<Button name="КнопкаВыйти" id="6"><Type>CommandBarButton</Type><CommandName>Form.Command.Выйти</CommandName></Button>
-</ChildItems></AutoCommandBar>
+<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Рабочее место библиотекаря</v8:content></v8:item></Title><AutoTitle>false</AutoTitle>
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"><Autofill>false</Autofill></AutoCommandBar>
 <Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
 <ChildItems>
+<UsualGroup name="Разделы" id="20"><Group>HorizontalIfPossible</Group><ShowTitle>false</ShowTitle><Representation>None</Representation><ChildItems>
+<LabelDecoration name="Заголовок" id="21"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>БиблиоУчёт</v8:content></v8:item></Title><TextColor>#164E71</TextColor><Font faceName="Segoe UI" height="17" bold="true"/></LabelDecoration><Button name="КнопкаКниги" id="22"><Type>UsualButton</Type><CommandName>Form.Command.Книги</CommandName></Button><Button name="КнопкаЧитатели" id="23"><Type>UsualButton</Type><CommandName>Form.Command.Читатели</CommandName></Button><Button name="КнопкаОтчет" id="24"><Type>UsualButton</Type><CommandName>Form.Command.Отчет</CommandName></Button><Button name="КнопкаВыйти" id="6"><Type>UsualButton</Type><CommandName>Form.Command.Выйти</CommandName></Button>
+</ChildItems></UsualGroup>
+<UsualGroup name="Вход" id="25"><Group>HorizontalIfPossible</Group><ShowTitle>false</ShowTitle><Representation>None</Representation><ChildItems>
+<InputField name="Логин" id="11"><DataPath>Логин</DataPath><Width>23</Width></InputField><InputField name="Пароль" id="12"><DataPath>Пароль</DataPath><Width>23</Width><PasswordMode>true</PasswordMode></InputField><Button name="КнопкаВойти" id="1"><Type>UsualButton</Type><BackColor>#16688C</BackColor><TextColor>#FFFFFF</TextColor><CommandName>Form.Command.Войти</CommandName></Button>
+</ChildItems></UsualGroup>
 <CheckBoxField name="Облако" id="17"><DataPath>Облако</DataPath></CheckBoxField>
-<InputField name="Логин" id="11"><DataPath>Логин</DataPath></InputField>
-<InputField name="Пароль" id="12"><DataPath>Пароль</DataPath><PasswordMode>true</PasswordMode></InputField>
-<InputField name="Отбор" id="13"><DataPath>Отбор</DataPath></InputField>
-<InputField name="НомерБрони" id="14"><DataPath>НомерБрони</DataPath></InputField>
-<InputField name="Очередь" id="15"><DataPath>Очередь</DataPath><MultiLine>true</MultiLine><Height>15</Height><Width>86</Width><ReadOnly>true</ReadOnly></InputField>
-<InputField name="Состояние" id="16"><DataPath>Состояние</DataPath><ReadOnly>true</ReadOnly></InputField>
+<LabelField name="Состояние" id="16"><DataPath>Состояние</DataPath><TitleLocation>None</TitleLocation><TextColor>#435773</TextColor></LabelField>
+<UsualGroup name="Подсказки" id="38"><Group>Vertical</Group><ShowTitle>false</ShowTitle><Representation>None</Representation>
+<ChildItems>
+<LabelDecoration name="ЗаголовокПодсказки" id="39"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Выдача и возврат</v8:content></v8:item></Title><TextColor>#164E71</TextColor><Font faceName="Segoe UI" height="13" bold="true"/></LabelDecoration>
+<LabelDecoration name="ТекстПодсказки" id="40"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>После входа найдите читателя по билету или фамилии и выберите книгу в таблице.</v8:content></v8:item></Title></LabelDecoration>
+<LabelDecoration name="ТекстСсылок" id="41"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Справочники и отчёт о просрочках можно открыть без входа на сайт.</v8:content></v8:item></Title></LabelDecoration>
+</ChildItems></UsualGroup>
+<UsualGroup name="Сводка" id="26"><Group>HorizontalIfPossible</Group><ShowTitle>false</ShowTitle><Representation>None</Representation><ChildItems>
+<LabelDecoration name="НазваниеОчереди" id="27"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Брони и выдачи</v8:content></v8:item></Title><TextColor>#164E71</TextColor><Font faceName="Segoe UI" height="13" bold="true"/></LabelDecoration><LabelField name="Счетчики" id="28"><DataPath>Счетчики</DataPath><TitleLocation>None</TitleLocation><TextColor>#106C63</TextColor></LabelField>
+</ChildItems></UsualGroup>
+<UsualGroup name="Поиск" id="29"><Group>HorizontalIfPossible</Group><ShowTitle>false</ShowTitle><Representation>None</Representation><ChildItems>
+<InputField name="Отбор" id="13"><DataPath>Отбор</DataPath><Width>29</Width><Events><Event name="OnChange">ПоискПриИзменении</Event></Events></InputField><Button name="КнопкаНайти" id="30"><Type>UsualButton</Type><CommandName>Form.Command.Найти</CommandName></Button><Button name="КнопкаСбросить" id="31"><Type>UsualButton</Type><CommandName>Form.Command.Сбросить</CommandName></Button><Button name="КнопкаОбновить" id="2"><Type>UsualButton</Type><CommandName>Form.Command.Обновить</CommandName></Button>
+</ChildItems></UsualGroup>
+<LabelField name="Выбор" id="42"><DataPath>Выбор</DataPath><TitleLocation>None</TitleLocation><TextColor>#164E71</TextColor></LabelField>
+<UsualGroup name="Операции" id="32"><Group>HorizontalIfPossible</Group><ShowTitle>false</ShowTitle><Representation>None</Representation><ChildItems>
+<Button name="КнопкаВыдать" id="3"><Type>UsualButton</Type><BackColor>#16688C</BackColor><TextColor>#FFFFFF</TextColor><CommandName>Form.Command.Выдать</CommandName></Button><Button name="КнопкаВернуть" id="4"><Type>UsualButton</Type><BackColor>#137567</BackColor><TextColor>#FFFFFF</TextColor><CommandName>Form.Command.Вернуть</CommandName></Button><Button name="КнопкаСнять" id="5"><Type>UsualButton</Type><CommandName>Form.Command.Снять</CommandName></Button>
+</ChildItems></UsualGroup>
+<Table name="Очередь" id="15">
+<DataPath>Очередь</DataPath><TitleLocation>None</TitleLocation><ReadOnly>true</ReadOnly>
+<Height>5</Height><HorizontalStretch>true</HorizontalStretch><VerticalStretch>true</VerticalStretch>
+<AlternationRowColor>true</AlternationRowColor><CommandBarLocation>None</CommandBarLocation>
+<Events><Event name="OnActivateRow">ОчередьПриАктивизацииСтроки</Event></Events>
+<ChildItems>
+<LabelField name="ОчередьКодБрони" id="51"><DataPath>Очередь.КодБрони</DataPath><Width>5</Width></LabelField>
+<LabelField name="ОчередьСтатус" id="52"><DataPath>Очередь.Статус</DataPath><Width>11</Width></LabelField>
+<LabelField name="ОчередьКнига" id="53"><DataPath>Очередь.Книга</DataPath><Width>30</Width></LabelField>
+<LabelField name="ОчередьЧитатель" id="55"><DataPath>Очередь.Читатель</DataPath><Width>14</Width></LabelField>
+<LabelField name="ОчередьСрок" id="57"><DataPath>Очередь.Срок</DataPath><Width>18</Width></LabelField>
+</ChildItems>
+</Table>
+
 </ChildItems>
 <Attributes>
-<Attribute name="Облако" id="7"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Сайт Vercel (снимите флажок для локального Docker)</v8:content></v8:item></Title><Type><v8:Type>xs:boolean</v8:Type></Type></Attribute>
-<Attribute name="Логин" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Логин сотрудника</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
+<Attribute name="Выбор" id="8"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Выбрано</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
+<Attribute name="Логин" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Логин</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
 <Attribute name="Пароль" id="2"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Пароль</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
-<Attribute name="Отбор" id="3"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Поиск по билету, книге или ФИО</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
-<Attribute name="НомерБрони" id="4"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Номер брони</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
-<Attribute name="Очередь" id="5"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Брони и выданные книги</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
+<Attribute name="Отбор" id="3"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Книга, ФИО, билет или №</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
+<Attribute name="Счетчики" id="4"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Итого</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
+<Attribute name="Очередь" id="5"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Брони и выдачи</v8:content></v8:item></Title><Type><v8:Type>v8:ValueTable</v8:Type></Type><Columns>
+<Column name="КодБрони" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>№</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Column>
+<Column name="Статус" id="2"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Статус</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Column>
+<Column name="Книга" id="3"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Книга</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Column>
+<Column name="Экземпляр" id="4"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Код</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Column>
+<Column name="Читатель" id="5"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Читатель</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Column>
+<Column name="Билет" id="6"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Билет</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Column>
+<Column name="Срок" id="7"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Срок (МСК)</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Column>
+</Columns></Attribute>
 <Attribute name="Состояние" id="6"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Сообщение</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
+<Attribute name="Облако" id="7"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Сайт Vercel (снимите флажок для локального Docker)</v8:content></v8:item></Title><Type><v8:Type>xs:boolean</v8:Type></Type></Attribute>
 </Attributes>
 <Commands>
 <Command name="Войти" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Войти</v8:content></v8:item></Title><Action>Войти</Action></Command>
@@ -34,5 +68,10 @@
 <Command name="Вернуть" id="4"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Принять возврат</v8:content></v8:item></Title><Action>Вернуть</Action></Command>
 <Command name="Снять" id="5"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Отменить бронь</v8:content></v8:item></Title><Action>Снять</Action></Command>
 <Command name="Выйти" id="6"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Выйти</v8:content></v8:item></Title><Action>Выйти</Action></Command>
+<Command name="Книги" id="7"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Книги</v8:content></v8:item></Title><Action>Книги</Action></Command>
+<Command name="Читатели" id="8"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Читатели</v8:content></v8:item></Title><Action>Читатели</Action></Command>
+<Command name="Отчет" id="9"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Просрочки</v8:content></v8:item></Title><Action>Отчет</Action></Command>
+<Command name="Найти" id="10"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Найти</v8:content></v8:item></Title><Action>ПрименитьОтбор</Action></Command>
+<Command name="Сбросить" id="11"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Сбросить</v8:content></v8:item></Title><Action>Сбросить</Action></Command>
 </Commands>
 </Form>
