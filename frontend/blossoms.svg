@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260">
+ <defs>
+  <g id="flower">
+   <path fill="currentColor" d="M0-3C-21-19-1-32 1-19 9-30 20-16 6-5 24-17 32 6 14 6 30 18 7 28 3 10-1 30-22 20-11 5-28 11-27-13 0-3Z"/>
+   <circle r="4" fill="#ec7299"/><circle cx="2" cy="-1" r="2" fill="#ffdb9a"/>
+  </g>
+  <g id="bunch">
+   <use href="#flower" color="#ef87ad" transform="translate(-19 3) scale(.8)"/>
+   <use href="#flower" color="#ffe1ea" transform="translate(6 -18) scale(.7)"/>
+   <use href="#flower" color="#ffbad6" transform="translate(24 9) scale(.92)"/>
+   <use href="#flower" color="#ffedee" transform="translate(-2 9) scale(.59)"/>
+  </g>
+ </defs>
+ <path fill="#352441" d="M760 248q-20-94-48-129L630 88l-69 7 65-13-41-34-72 7 73-16 54 44 61 19-28-55-39-21 45 16 26 44 55-68v23l-40 66 40 56z"/>
+ <use href="#bunch" x="555" y="46"/><use href="#bunch" x="621" y="74"/>
+ <use href="#bunch" x="674" y="46"/><use href="#bunch" x="733" y="87"/><use href="#bunch" x="752" y="22"/>
+ <use href="#bunch" transform="translate(575 99) scale(.52)"/><use href="#bunch" transform="translate(512 54) scale(.48)"/>
+ <use href="#bunch" transform="translate(639 17) scale(.55)"/><use href="#bunch" transform="translate(744 118) scale(.65)"/>
+ <use href="#bunch" x="748" y="238"/><use href="#bunch" x="693" y="256"/>
+</svg>

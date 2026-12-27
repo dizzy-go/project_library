@@ -1,3 +1,4 @@
+import { localList, saveList } from "./books";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 export type Book = {
   id: string;
@@ -6,6 +7,8 @@ export type Book = {
   year: number;
   udk: string;
   copies: number;
+  weekly_reservations: number;
+  added_at: string | null;
   available: string[];
 };
 export type Hold = {
@@ -18,6 +21,18 @@ export type Hold = {
   requested_due_date: string | null;
   due_date: string | null;
 };
+export type Loan = {
+  loan_id: number;
+  book_code: string;
+  title: string;
+  author: string;
+  issue_date: string;
+  due_date: string;
+  return_date: string | null;
+  reservation_id: number | null;
+};
+type MyLibrary = { favorites: string[]; loans: Loan[] };
+const guestKey = "bibliouchet:guest-favorites";
 export type Account = {
   login: string;
   reader_id: string;
@@ -56,7 +71,7 @@ type Action =
   | { mode: "register"; book?: Book }
   | { mode: "confirm"; book: Book }
   | { mode: "cancel"; hold: Hold };
-async function request<T = void>(
+export async function request<T = void>(
   path: string,
   body?: object,
   token = sessionStorage.getItem(ticketKey),
@@ -99,6 +114,87 @@ export function useReader() {
   const [notice, setNotice] = useState<Pick<Hold, "id" | "state"> | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const version = useRef(0);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [guest, setGuest] = useState(() => localList(guestKey));
+  const [saved, setSaved] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const pendingSave = useRef(false);
+  const revision = useRef(0);
+  const favorites = me ? saved : guest;
+  const [recent, setRecent] = useState<string[]>([]);
+  const recentKey = "bibliouchet:recent:" + (me?.reader_id ?? "guest");
+  const [finder, setFinder] = useState({
+    query: "",
+    genre: "",
+    author: "",
+    year: "",
+    stock: false,
+    favorites: false,
+  });
+  function findBooks(filter: Partial<typeof finder> = {}) {
+    setFinder({
+      query: "",
+      genre: "",
+      author: "",
+      year: "",
+      stock: false,
+      favorites: false,
+      ...filter,
+    });
+    go(catalog);
+  }
+  useEffect(() => {
+    if (!me && sessionStorage.getItem(ticketKey)) return;
+    const previous = localList(recentKey);
+    const current = books?.find((b) => bookUrl(b) === path);
+    if (!current) {
+      setRecent(previous);
+      return;
+    }
+    const next = [
+      current.id,
+      ...previous.filter((id) => id !== current.id),
+    ].slice(0, 5);
+    saveList(recentKey, next);
+    setRecent(next);
+  }, [recentKey, path, books]);
+  function clearRecent() {
+    saveList(recentKey, []);
+    setRecent([]);
+  }
+  async function toggleFavorite(book: Book) {
+    if (pendingSave.current) return;
+    const add = !favorites.includes(book.id);
+    if (!me) {
+      const ids = add
+        ? [book.id, ...guest]
+        : guest.filter((id) => id !== book.id);
+      setGuest(ids);
+      saveList(guestKey, ids);
+      return;
+    }
+    const rev = ++revision.current;
+    pendingSave.current = true;
+    setSaving(true);
+    try {
+      const data = await request<{ favorites: string[] }>("reader/favorites", {
+        book_code: book.id,
+        saved: add,
+      });
+      if (rev === revision.current) setSaved(data.favorites);
+    } catch (e) {
+      if (rev === revision.current) {
+        setError(message(e));
+        if (!sessionStorage.getItem(ticketKey)) clearAccount();
+      }
+    } finally {
+      if (rev === revision.current) {
+        revision.current++;
+        pendingSave.current = false;
+        setSaving(false);
+      }
+    }
+  }
   const selected = action && action.mode !== "cancel" ? action.book : undefined;
   const current = selected && books?.find((b) => b.id === selected.id);
   const reserved = (b: Book) =>
@@ -106,6 +202,12 @@ export function useReader() {
       (h) => h.state === "held" && h.title === b.title && h.author === b.author,
     );
   function clearAccount() {
+    revision.current++;
+    pendingSave.current = false;
+    setSaving(false);
+    setSaved([]);
+    setLoans([]);
+    setRecent([]);
     setMe(null);
     setHolds(null);
     setNotice(null);
@@ -123,10 +225,17 @@ export function useReader() {
           sessionStorage.removeItem(ticketKey);
           throw Error(staffMessage);
         }
-        const data = await request<{ items: Hold[] }>("reservations");
+        const rev = revision.current;
+        const [data, library] = await Promise.all([
+          request<{ items: Hold[] }>("reservations"),
+          request<MyLibrary>("reader/library"),
+        ]);
         if (n !== version.current) return;
         setMe(user);
         setHolds(data.items);
+        setLoans(library.loans);
+        if (rev === revision.current && !pendingSave.current)
+          setSaved(library.favorites);
       }
       setError("");
     } catch (e) {
@@ -267,6 +376,15 @@ export function useReader() {
   return {
     books,
     holds,
+    finder,
+    setFinder,
+    findBooks,
+    loans,
+    favorites,
+    saving,
+    toggleFavorite,
+    recent,
+    clearRecent,
     me,
     mine,
     path,

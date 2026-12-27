@@ -1,3 +1,5 @@
+import { bookList, genre, recommend, today } from "./books";
+import { Search, Sun, Heart } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -10,7 +12,7 @@ import {
 } from "lucide-react";
 import { picturedEdition } from "./editions";
 import { Cover } from "./Cover";
-import { ReserveButton } from "./Catalog";
+import { Favorite, ReserveButton } from "./Catalog";
 import { synopsis } from "./notes";
 import { bookUrl, catalog, type Book, type Reader } from "./reader";
 
@@ -22,7 +24,15 @@ const evening = [
   "Господин из Сан-Франциско",
 ];
 
-function ReadingList({ books, title }: { books: Book[]; title: string }) {
+function ReadingList({
+  books,
+  title,
+  clear,
+}: {
+  books: Book[];
+  title: string;
+  clear?: () => void;
+}) {
   const strip = useRef<HTMLDivElement>(null);
   const id = useId();
   const [previous, setPrevious] = useState(false);
@@ -60,9 +70,15 @@ function ReadingList({ books, title }: { books: Book[]; title: string }) {
       <div className="heading">
         <h2>{title}</h2>
         <div className={scrollable ? "reading-tools" : undefined}>
-          <a className="text-link" href={catalog}>
-            Весь каталог {!scrollable && <ArrowRight aria-hidden />}
-          </a>
+          {clear ? (
+            <button className="text-link" onClick={clear}>
+              Очистить
+            </button>
+          ) : (
+            <a className="text-link" href={catalog}>
+              Весь каталог {!scrollable && <ArrowRight aria-hidden />}
+            </a>
+          )}
           {scrollable && (
             <div className="shelf-controls">
               <button
@@ -104,13 +120,47 @@ function ReadingList({ books, title }: { books: Book[]; title: string }) {
 
 export function Home({ reader }: { reader: Reader }) {
   const { books, error } = reader;
-  const selection = evening.flatMap(
-    (title) =>
-      books?.filter((book) => book.title === title && synopsis(book)) ?? [],
-  );
+  const all = books ?? [];
+  const daily = all[Math.floor(Date.parse(today()) / 86400000) % all.length];
+  const popular = all
+    .filter((b) => b.weekly_reservations > 0)
+    .sort((a, b) => b.weekly_reservations - a.weekly_reservations)
+    .slice(0, 5);
+  const added = all
+    .filter((b) => b.added_at)
+    .sort((a, b) => b.added_at!.localeCompare(a.added_at!))
+    .slice(0, 5);
+  const recent = bookList(reader.recent, all);
+  const picks = recommend(all, [
+    ...new Set([
+      ...bookList(reader.favorites, all),
+      ...recent,
+      ...all.filter((b) =>
+        reader.loans.some((l) => l.title === b.title && l.author === b.author),
+      ),
+    ]),
+  ]);
+  const [category, setCategory] = useState("");
+  const selection = category
+    ? all.filter((b) => genre(b) === category).slice(0, 5)
+    : evening.flatMap((title) => all.filter((b) => b.title === title));
   return (
     <>
       <section className="hero">
+        <div className="weather" aria-hidden="true">
+          {Array.from({ length: 42 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                left: ((i * 37) % 100) + "%",
+                ...{ "--star": 4 + ((i * 67) % 42) + "%" },
+                animationDelay: -((i * 7) % 17) * 0.79 + "s",
+                animationDuration:
+                  "calc(var(--fall) * " + (1 + (i % 6) / 6) + ")",
+              }}
+            />
+          ))}
+        </div>
         <div className="wrap">
           <h1>
             Университетская
@@ -118,12 +168,39 @@ export function Home({ reader }: { reader: Reader }) {
             библиотека
           </h1>
           <p>
-            Русская классика от Радищева до Булгакова. Забронируйте книгу онлайн
-            и заберите её по читательскому билету.
+            Найдите книгу, выберите дату возврата и покажите QR‑билет
+            библиотекарю.
           </p>
-          <a className="cta" href={catalog}>
-            Открыть каталог <ArrowRight aria-hidden />
-          </a>
+          <form
+            className="home-search search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              reader.findBooks({
+                query: String(new FormData(e.currentTarget).get("q") ?? ""),
+              });
+            }}
+          >
+            <Search aria-hidden />
+            <input
+              name="q"
+              aria-label="Найти книгу"
+              placeholder="Книга или автор"
+            />
+            <button type="submit" aria-label="Искать в каталоге">
+              <ArrowRight aria-hidden />
+            </button>
+          </form>
+          <div className="hero-links">
+            <a className="cta" href={catalog}>
+              Открыть каталог <ArrowRight aria-hidden />
+            </a>
+            <button onClick={() => reader.findBooks({ favorites: true })}>
+              <Heart aria-hidden />
+              Избранное
+              {reader.favorites.length > 0 && " · " + reader.favorites.length}
+            </button>
+          </div>
         </div>
       </section>
       {!books && !error && (
@@ -131,9 +208,84 @@ export function Home({ reader }: { reader: Reader }) {
           Загружаем подборку…
         </p>
       )}
+      {daily && (
+        <section className="wrap daily">
+          <a
+            className="daily-cover"
+            href={bookUrl(daily)}
+            aria-label={daily.title}
+          >
+            <Cover book={daily} />
+          </a>
+          <div className="daily-copy">
+            <div className="daily-label">
+              <Sun aria-hidden />
+              Книга дня
+            </div>
+            <h2>
+              <a href={bookUrl(daily)}>{daily.title}</a>
+            </h2>
+            <p>
+              {daily.author} · {genre(daily)} · {daily.year}
+            </p>
+            <p>{synopsis(daily)}</p>
+            <div className="daily-actions">
+              <a className="text-link" href={bookUrl(daily)}>
+                О книге <ArrowRight aria-hidden />
+              </a>
+              <Favorite book={daily} reader={reader} />
+            </div>
+          </div>
+          <div className="browse-genres">
+            <h2>По жанрам</h2>
+            {["Роман", "Повесть", "Рассказ", "Пьеса", "Поэма"].map((label) => {
+              const count = all.filter((b) => genre(b) === label).length;
+              return count ? (
+                <button
+                  key={label}
+                  onClick={() => reader.findBooks({ genre: label })}
+                >
+                  {label} <small>{count}</small>
+                  <ArrowRight aria-hidden />
+                </button>
+              ) : null;
+            })}
+          </div>
+        </section>
+      )}
+      <ReadingList books={picks} title="Вам может понравиться" />
+      <ReadingList books={popular} title="Чаще бронируют за неделю" />
+      {all.length > 0 && (
+        <div className="wrap collection-tabs">
+          {["", "Роман", "Повесть", "Пьеса", "Рассказ"]
+            .filter((x) => !x || all.some((b) => genre(b) === x))
+            .map((x) => (
+              <button
+                key={x}
+                aria-pressed={category === x}
+                onClick={() => setCategory(x)}
+              >
+                {x || "Выбор библиотеки"}
+              </button>
+            ))}
+        </div>
+      )}
       <ReadingList
-        books={selection.length ? selection : (books?.slice(0, 5) ?? [])}
-        title={selection.length ? "Короткая проза на вечер" : "Книги из фонда"}
+        key={category}
+        books={selection.length ? selection : all.slice(0, 5)}
+        title={
+          category
+            ? "Подборка по жанру"
+            : selection.length
+              ? "Короткая проза на вечер"
+              : "Книги из фонда"
+        }
+      />
+      <ReadingList books={added} title="Новые поступления" />
+      <ReadingList
+        books={recent}
+        title="Вы недавно смотрели"
+        clear={reader.clearRecent}
       />
       <section className="wrap guide">
         <h2>Как взять книгу</h2>
@@ -141,8 +293,8 @@ export function Home({ reader }: { reader: Reader }) {
           <li>
             <h3>Оформите билет</h3>
             <p>
-              Зарегистрируйтесь на сайте. Электронный билет появится в разделе
-              «Мои брони».
+              Зарегистрируйтесь на сайте. Электронный билет появится в личном
+              кабинете.
             </p>
           </li>
           <li>
@@ -155,8 +307,8 @@ export function Home({ reader }: { reader: Reader }) {
           <li>
             <h3>Заберите книгу</h3>
             <p>
-              Покажите библиотекарю билет и назовите номер брони из раздела «Мои
-              брони».
+              Откройте QR-билет в кабинете и покажите его библиотекарю. Можно
+              также назвать номер билета.
             </p>
           </li>
         </ol>
@@ -187,7 +339,10 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
           <div className="book-info">
             <div className="book-heading">
               <h1 id={"title-" + book.id}>{book.title}</h1>
-              <p className="byline">{book.author}</p>
+              <p className="byline">
+                {book.author} · {genre(book)}
+              </p>
+              <Favorite reader={reader} book={book} />
             </div>
             <dl>
               <div>

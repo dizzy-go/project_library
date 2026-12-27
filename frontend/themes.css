@@ -185,15 +185,15 @@
   background: #ff66c4;
   box-shadow: 0 0 12px #fb20ab;
 }
-[data-theme="cyber"] nav b {
+:is([data-theme="cyber"], [data-theme="dark"]) nav b {
   color: var(--night);
 }
-[data-theme="cyber"] :focus-visible,
-[data-theme="cyber"] .phone-field:focus-within,
-[data-theme="cyber"] .shelf h3 a:focus-visible:after {
+:is([data-theme="cyber"], [data-theme="dark"]) :focus-visible,
+:is([data-theme="cyber"], [data-theme="dark"]) .phone-field:focus-within,
+:is([data-theme="cyber"], [data-theme="dark"]) .shelf h3 a:focus-visible:after {
   outline-color: #ff87cf;
 }
-[data-theme="cyber"]
+:is([data-theme="cyber"], [data-theme="dark"])
   :is(
     .search,
     .order select,
@@ -210,14 +210,14 @@
   background-color: #201f3c;
   border-color: #656688;
 }
-[data-theme="cyber"] dialog {
+:is([data-theme="cyber"], [data-theme="dark"]) dialog {
   border: 1px solid #656688;
   border-radius: 6px;
 }
-[data-theme="cyber"] .reserve:enabled {
+:is([data-theme="cyber"], [data-theme="dark"]) .reserve:enabled {
   border-color: #4bc5ca;
 }
-[data-theme="cyber"]
+:is([data-theme="cyber"], [data-theme="dark"])
   :is(
     .outline:hover,
     .search button:hover,
@@ -228,7 +228,7 @@
   ) {
   background: #35355d;
 }
-[data-theme="cyber"]
+:is([data-theme="cyber"], [data-theme="dark"])
   :is(
     .primary,
     .reserve.held:enabled,
@@ -239,32 +239,33 @@
   background: var(--blue);
   color: var(--night);
 }
-[data-theme="cyber"]
+:is([data-theme="cyber"], [data-theme="dark"])
   :is(.primary, .pickup .reserve, .reserve.held):enabled:hover,
-[data-theme="cyber"] a.primary:hover {
+:is([data-theme="cyber"], [data-theme="dark"]) a.primary:hover {
   background: #bdfffd;
 }
-[data-theme="cyber"] button:disabled:not(.calendar button) {
+:is([data-theme="cyber"], [data-theme="dark"])
+  button:disabled:not(.calendar button) {
   color: #a7acc7;
   background: #262640;
 }
-[data-theme="cyber"] .calendar button:disabled {
+:is([data-theme="cyber"], [data-theme="dark"]) .calendar button:disabled {
   color: #888cab;
 }
-[data-theme="cyber"] .toggle input:checked:before {
+:is([data-theme="cyber"], [data-theme="dark"]) .toggle input:checked:before {
   background: var(--night);
 }
-[data-theme="cyber"] .stock::before {
+:is([data-theme="cyber"], [data-theme="dark"]) .stock::before {
   background: var(--green);
 }
-[data-theme="cyber"] .notice {
+:is([data-theme="cyber"], [data-theme="dark"]) .notice {
   background: #123737;
 }
-[data-theme="cyber"] [role="alert"] {
+:is([data-theme="cyber"], [data-theme="dark"]) [role="alert"] {
   color: #ffc9ee;
   background: #461e3d;
 }
-[data-theme="cyber"] #phone-error {
+:is([data-theme="cyber"], [data-theme="dark"]) #phone-error {
   color: #ffbce8;
 }
 @media (max-width: 760px) {

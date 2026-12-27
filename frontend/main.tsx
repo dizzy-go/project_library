@@ -24,6 +24,7 @@ import { ReaderDialog } from "./ReaderDialog";
 import { ThemePicker } from "./ThemePicker";
 import "./style.css";
 import "./themes.css";
+import "./library.css";
 
 function Navigation({ path, active }: { path: string; active: number }) {
   const [expanded, setExpanded] = useState(false);
@@ -96,7 +97,7 @@ function Navigation({ path, active }: { path: string; active: number }) {
           aria-current={path === reservations ? "page" : undefined}
         >
           <Bookmark aria-hidden />
-          Мои брони{active > 0 && <b>{active}</b>}
+          Кабинет{active > 0 && <b>{active}</b>}
         </a>
       </div>
     </nav>
@@ -116,7 +117,7 @@ function App() {
   const title = isHome
     ? "Главная"
     : mine
-      ? "Мои брони"
+      ? "Кабинет"
       : path === catalog
         ? "Каталог"
         : detail
@@ -138,7 +139,8 @@ function App() {
     const href = (e.target as Element).closest("a")?.getAttribute("href");
     if (href?.startsWith(home)) {
       e.preventDefault();
-      go(href);
+      if (href === catalog && isHome) reader.findBooks();
+      else go(href);
     }
   }
   return (

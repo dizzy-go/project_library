@@ -1,6 +1,11 @@
+import { genre } from "./books";
 import { useRef, useState } from "react";
 import {
   ArrowUpDown,
+  Heart,
+  LayoutGrid,
+  List,
+  SlidersHorizontal,
   Bookmark,
   Check,
   ChevronDown,
@@ -32,12 +37,61 @@ export function ReserveButton({
   );
 }
 
+export function Favorite({ reader, book }: { reader: Reader; book: Book }) {
+  const active = reader.favorites.includes(book.id);
+  const label = active ? "Убрать из избранного" : "В избранное";
+  return (
+    <button
+      className="favorite"
+      aria-label={label + " · " + book.title}
+      title={label}
+      aria-pressed={active}
+      disabled={reader.saving}
+      onClick={() => reader.toggleFavorite(book)}
+    >
+      <Heart aria-hidden fill={active ? "currentColor" : "none"} />
+    </button>
+  );
+}
+
 const normalize = (value: string) => value.toLowerCase().replaceAll("ё", "е");
 type CatalogProps = Readonly<{ reader: Reader }>;
 export function Catalog({ reader }: CatalogProps) {
   const { books, error } = reader;
-  const [query, setQuery] = useState("");
-  const [inStock, setStock] = useState(false);
+  const { finder, setFinder } = reader;
+  const { query, stock: inStock } = finder;
+  const [list, setList] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const change = (patch: Partial<typeof finder>) =>
+    setFinder((prev) => ({ ...prev, ...patch }));
+  const setQuery = (query: string) => change({ query });
+  const reset = () => {
+    change({
+      query: "",
+      stock: false,
+      favorites: false,
+      genre: "",
+      author: "",
+      year: "",
+    });
+    setSort("catalog");
+  };
+  const fields = {
+    genre: {
+      label: "Все жанры",
+      options: [...new Set(books?.map(genre))].sort(),
+    },
+    author: {
+      label: "Все авторы",
+      options: [...new Set(books?.map((b) => b.author))].sort(),
+    },
+    year: {
+      label: "Все годы",
+      options: [...new Set(books?.map((b) => String(b.year)))].sort().reverse(),
+    },
+  };
+  const advanced = Object.keys(fields) as (keyof typeof fields)[];
+  const count = advanced.filter((k) => finder[k]).length;
   const [sort, setSort] = useState("catalog");
   const search = useRef<HTMLInputElement>(null);
   if (reader.path !== catalog) return null;
@@ -45,6 +99,10 @@ export function Catalog({ reader }: CatalogProps) {
   const filtered = (books ?? []).filter(
     (b) =>
       (!inStock || b.available.length) &&
+      (!finder.genre || genre(b) === finder.genre) &&
+      (!finder.author || b.author === finder.author) &&
+      (!finder.year || String(b.year) === finder.year) &&
+      (!finder.favorites || reader.favorites.includes(b.id)) &&
       normalize([b.title, b.author, b.udk, b.id].join(" ")).includes(term),
   );
   if (sort === "title")
@@ -66,6 +124,7 @@ export function Catalog({ reader }: CatalogProps) {
             <input
               ref={search}
               aria-label="Поиск по каталогу"
+              list="suggestions"
               placeholder="Название, автор или УДК"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -73,6 +132,14 @@ export function Catalog({ reader }: CatalogProps) {
                 if (e.key === "Escape") clear();
               }}
             />
+            <datalist id="suggestions">
+              {query &&
+                filtered.slice(0, 6).map((b) => (
+                  <option key={b.id} value={b.title}>
+                    {b.author}
+                  </option>
+                ))}
+            </datalist>
             {query && (
               <button aria-label="Очистить поиск" onClick={clear}>
                 <X aria-hidden />
@@ -86,11 +153,28 @@ export function Catalog({ reader }: CatalogProps) {
           <h2 aria-live="polite">
             Книги {books && <span>{filtered.length}</span>}
           </h2>
+          <button
+            className="outline advanced"
+            aria-expanded={expanded}
+            aria-controls="extra-filters"
+            onClick={() => setExpanded(!expanded)}
+          >
+            <SlidersHorizontal aria-hidden />
+            Фильтры {count || ""}
+          </button>
+          <button
+            className="outline liked"
+            aria-pressed={finder.favorites}
+            onClick={() => change({ favorites: !finder.favorites })}
+          >
+            <Heart aria-hidden />
+            Избранное
+          </button>
           <label className="toggle">
             <input
               type="checkbox"
               checked={inStock}
-              onChange={(e) => setStock(e.target.checked)}
+              onChange={(e) => change({ stock: e.target.checked })}
             />
             Только в наличии
           </label>
@@ -108,7 +192,56 @@ export function Catalog({ reader }: CatalogProps) {
             </select>
             <ChevronDown aria-hidden />
           </label>
+          <button
+            className="outline layout-mode"
+            title={list ? "Плитка" : "Список"}
+            aria-label={list ? "Показать плиткой" : "Показать списком"}
+            onClick={() => setList(!list)}
+          >
+            {list ? <LayoutGrid aria-hidden /> : <List aria-hidden />}
+          </button>
         </div>
+        <div id="extra-filters" hidden={!expanded}>
+          {advanced.map((k) => (
+            <select
+              key={k}
+              aria-label={fields[k].label}
+              value={finder[k]}
+              onChange={(e) => change({ [k]: e.target.value })}
+            >
+              <option value="">{fields[k].label}</option>
+              {fields[k].options.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          ))}
+          <button className="text-link" onClick={reset}>
+            Сбросить всё
+          </button>
+        </div>
+        {!expanded && count > 0 && (
+          <div className="active-filters">
+            {advanced.map(
+              (k) =>
+                finder[k] && (
+                  <button
+                    className="outline"
+                    key={k}
+                    onClick={() => change({ [k]: "" })}
+                  >
+                    {finder[k]}
+                    <X aria-hidden />
+                  </button>
+                ),
+            )}
+          </div>
+        )}
+        {finder.favorites && !reader.me && (
+          <p className="guest-note">
+            Гостевое избранное хранится в этом браузере. Войдите для доступа к
+            избранному своего аккаунта.
+          </p>
+        )}
         {!books && !error && (
           <p className="empty" role="status">
             Загружаем каталог…
@@ -124,26 +257,30 @@ export function Catalog({ reader }: CatalogProps) {
               <button
                 className="primary"
                 onClick={() => {
-                  setStock(false);
+                  reset();
                   clear();
                 }}
               >
-                Сбросить поиск и фильтр
+                Сбросить поиск и фильтры
               </button>
             )}
           </div>
         )}
-        <div className="shelf">
+        <div className={list ? "shelf list-view" : "shelf"}>
           {filtered.map((book) => {
             const available = book.available.length;
             return (
               <article key={book.id}>
                 <Cover book={book} />
+                <Favorite reader={reader} book={book} />
                 <div className="details">
                   <h3 id={"title-" + book.id}>
                     <a href={bookUrl(book)}>{book.title}</a>
                   </h3>
                   <p>{book.author}</p>
+                  <small className="edition">
+                    {genre(book)} · {book.year}
+                  </small>
                   <small className={available ? "stock" : ""}>
                     {available
                       ? "В наличии · " + available + " из " + book.copies
