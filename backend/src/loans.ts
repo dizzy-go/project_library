@@ -1,3 +1,4 @@
+import { ticketOwner } from "./library.js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { pool, check, code, stamp, tx, today, audit, localTime } from "./db.js";
@@ -12,6 +13,7 @@ export async function operate(
   body: unknown,
   id?: number,
   reservationId?: number,
+  ticket?: string,
 ) {
   const now = today();
   const operationTime = z.preprocess(
@@ -56,6 +58,15 @@ export async function operate(
     check(reader && book, "NOT_FOUND", "Читатель или экземпляр не найден", 404);
     let row;
     if (issue) {
+      if (ticket) {
+        const owner = await ticketOwner(ticket, c);
+        check(
+          owner.reader_id === r,
+          "TICKET_MISMATCH",
+          "Бронь принадлежит другому читателю",
+          409,
+        );
+      }
       check(
         reader.status === "active",
         "READER_BLOCKED",

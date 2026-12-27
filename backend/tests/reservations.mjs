@@ -100,7 +100,52 @@ await isolated(async () => {
     const sync = "sync/reservation-loans";
     await call(sync, owner, undefined, 403);
     assert.deepEqual((await call(sync, staff)).items, []);
-    const issue = await call(path + "/issue", staff, {}, 201);
+    await call("reader/library", staff, undefined, 403);
+    await call("reader/ticket", staff, {}, 403);
+    await call(
+      "reader/favorites",
+      owner,
+      { book_code: "i", saved: true, reader_id: "b" },
+      422,
+    );
+    for (let i = 0; i < 2; i++)
+      assert.deepEqual(
+        (await call("reader/favorites", owner, { book_code: "i", saved: true }))
+          .favorites,
+        ["i"],
+      );
+    assert.deepEqual((await call("reader/library", other)).favorites, []);
+    assert.deepEqual(
+      (await call("reader/favorites", owner, { book_code: "i", saved: false }))
+        .favorites,
+      [],
+    );
+    const first = (await call("reader/ticket", owner, {})).code;
+    const ticket = (await call("reader/ticket", owner, {})).code;
+    const wrong = (await call("reader/ticket", other, {})).code;
+    await call("staff/scan", owner, { ticket }, 403);
+    await call("staff/scan", staff, { ticket: first }, 409);
+    await call("staff/scan", staff, { ticket: "bad" }, 422);
+    assert.equal(
+      (await call("staff/scan", staff, { ticket })).reader_id,
+      pair[idx].reader_id,
+    );
+    await call(path + "/issue", staff, { ticket: wrong }, 409);
+    await pool.query(
+      "update pickup_ticket set expires_at=now() where code=$1",
+      [wrong],
+    );
+    await call("staff/scan", staff, { ticket: wrong }, 409);
+    assert.equal((await call("catalog")).items[0].weekly_reservations, 1);
+    const issue = await call(path + "/issue", staff, { ticket }, 201);
+    assert.equal(
+      (await call("reader/library", owner)).loans[0].loan_id,
+      issue.loan_id,
+    );
+    assert.equal((await call("reader/library", other)).loans.length, 0);
+    console.log(
+      "OK: favorites, history isolation, weekly ranking, staff scan, expiry and QR issue",
+    );
     assert.equal(issue.due_date.slice(0, 10), "2026-12-15");
     const snapshot = (await call(sync, staff)).items;
     assert.equal(snapshot.length, 1);
@@ -295,6 +340,13 @@ await isolated(async () => {
       (await reservationLoans(true)).items.length,
       local.items.length,
     );
+    const revocable = (await call("reader/ticket", account.token, {})).code;
+    const goodbye = await fetch(url + "auth/logout", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + account.token },
+    });
+    assert.equal(goodbye.status, 204);
+    await call("staff/scan", staff, { ticket: revocable }, 409);
     console.log(
       "OK: signup, contact uniqueness, rollback, both logins, reader sync and loan",
     );

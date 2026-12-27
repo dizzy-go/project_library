@@ -5,9 +5,13 @@ import { z } from "zod";
 export async function catalogue() {
   const { rows } = await pool.query(`
  select title,author,year,udk,min(b.book_code) as id,
- count(*)::int as copies,
+ count(*)::int as copies, case when count(b.added_at)=count(*) then min(b.added_at) end as added_at,
+ coalesce(sum(recent.n),0)::int as weekly_reservations,
  coalesce(array_agg(b.book_code order by b.book_code) filter(where b.status='available' and h.id is null),'{}') as available
  from book b left join live_hold h using(book_code)
+ left join (select book_code,count(*) n from reservation
+            where created_at>=now()-interval '7 days' and state in ('held','issued')
+              and (state='issued' or expires_at>now()) group by book_code) recent using(book_code)
  where b.status<>'written_off' group by title,author,year,udk order by min(b.book_code)`);
   return { items: rows };
 }

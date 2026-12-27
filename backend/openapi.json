@@ -2533,6 +2533,16 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "weekly_reservations": {
+                            "type": "integer",
+                            "description": "Действующие и выданные брони за последние семь дней"
+                          },
+                          "added_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "description": "Дата поступления первого экземпляра, если известна"
                           }
                         }
                       }
@@ -2749,7 +2759,24 @@
               "type": "integer"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "description": "При выдаче по QR передайте код для повторной сверки с владельцем брони. Ручная выдача принимает пустой объект.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "pattern": "^[0-9]{32}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/reservations/{id}/cancel": {
@@ -2885,6 +2912,227 @@
           },
           "default": {
             "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/reader/library": {
+      "get": {
+        "summary": "Читатель. Избранное и история выдач своего билета",
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "favorites": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "loans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "loan_id": {
+                            "type": "integer"
+                          },
+                          "book_code": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "issue_date": {
+                            "type": "string"
+                          },
+                          "due_date": {
+                            "type": "string"
+                          },
+                          "return_date": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "reservation_id": {
+                            "type": "integer",
+                            "nullable": true
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "loan_id",
+                          "book_code",
+                          "title",
+                          "author",
+                          "issue_date",
+                          "due_date",
+                          "return_date",
+                          "reservation_id"
+                        ]
+                      }
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "favorites",
+                    "loans"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/reader/favorites": {
+      "post": {
+        "summary": "Читатель. Сохранить или убрать издание",
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "favorites": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "favorites"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "book_code": {
+                    "type": "string"
+                  },
+                  "saved": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "book_code",
+                  "saved"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reader/ticket": {
+      "post": {
+        "summary": "Читатель. Выпустить QR-код на 5 минут взамен предыдущего кода сеанса",
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[0-9]{32}$"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "expires_at"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/staff/scan": {
+      "post": {
+        "summary": "Библиотекарь или заведующий. Проверить QR-билет без выдачи",
+        "responses": {
+          "200": {
+            "description": "Успех",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reader_id": {
+                      "type": "string"
+                    },
+                    "fio": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "reader_id",
+                    "fio"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "pattern": "^[0-9]{32}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "ticket"
+                ]
+              }
+            }
           }
         }
       }

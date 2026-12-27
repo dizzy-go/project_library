@@ -1,3 +1,10 @@
+import {
+  library,
+  favorite,
+  makeTicket,
+  ticketOwner,
+  ticketCode,
+} from "./library.js";
 import express, {
   type Request,
   type Response,
@@ -117,6 +124,19 @@ api.post("/auth/logout", async (_, res) => {
   await logout(res.locals.id, res.locals.sid);
   res.sendStatus(204);
 });
+api.get("/reader/library", allow("reserve"), async (_, res) =>
+  res.json(await library(res.locals.me.reader_id)),
+);
+api.post("/reader/favorites", allow("reserve"), async (req, res) =>
+  res.json(await favorite(res.locals.me.reader_id, req.body)),
+);
+api.post("/reader/ticket", allow("reserve"), async (_, res) =>
+  res.json(await makeTicket(res.locals.sid, res.locals.id)),
+);
+api.post("/staff/scan", ops, async (req, res) => {
+  const { ticket } = z.object({ ticket: ticketCode }).strict().parse(req.body);
+  res.json(await ticketOwner(ticket));
+});
 api.post("/reservations", allow("reserve"), async (req, res) =>
   res
     .status(201)
@@ -157,7 +177,13 @@ api.post("/reservations/:id/issue", ops, async (req, res) => {
     )
   ).rows[0];
   check(row, "NOT_FOUND", "Бронь не найдена", 404);
-  res.status(201).json(await operate(res.locals.id, row, undefined, rid));
+  const { ticket } = z
+    .object({ ticket: ticketCode.optional() })
+    .strict()
+    .parse(req.body ?? {});
+  res
+    .status(201)
+    .json(await operate(res.locals.id, row, undefined, rid, ticket));
 });
 for (const key of ["books", "readers", "loans", "audit", "users"] as const) {
   const restricted = key === "users" || key === "audit";
