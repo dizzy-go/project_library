@@ -14,7 +14,7 @@ import express, {
   type ErrorRequestHandler,
 } from "express";
 import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import { z } from "zod";
 import { pool, check, audit, Problem, today } from "./db.js";
@@ -33,10 +33,15 @@ import { card, list } from "./lists.js";
 export const app = express(),
   api = express.Router();
 app.disable("x-powered-by");
-app.use(express.static("public"));
+// Both src/app.ts (Vercel) and dist/app.js (local builds) live one level
+// below the package root. The process directory can instead be the repo root.
+const publicRoot = fileURLToPath(new URL("../public/", import.meta.url));
+const entry = fileURLToPath(
+  new URL("../public/site/index.html", import.meta.url),
+);
+app.use(express.static(publicRoot));
 // Serve the React entry point for bookmarks and refreshes, including our 404 page.
 app.get(/^\/site\/.*$/, async (req, res, next) => {
-  const entry = resolve("public/site/index.html");
   if (!existsSync(entry) || req.path.startsWith("/site/assets/")) return next();
   const path = req.path.replace(/\/$/, "");
   let status = 404;
@@ -54,8 +59,7 @@ app.get(/^\/site\/.*$/, async (req, res, next) => {
   res.set("Cache-Control", "no-store").status(status).sendFile(entry);
 });
 app.get("/", (_, res) => {
-  if (process.env.VERCEL || existsSync("public/site/index.html"))
-    return res.redirect("/site/");
+  if (process.env.VERCEL || existsSync(entry)) return res.redirect("/site/");
   res.type("html").send(`<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>БиблиоУчёт · REST API</title>
@@ -67,7 +71,9 @@ h1{font-size:clamp(34px,8vw,64px);margin:0}a{color:#196bb2}code{font-size:16px}<
 <a href="/health">Проверить подключение к базе</a> · <a href="/openapi.json">Описание API</a></main></html>`);
 });
 app.get("/openapi.json", (_, res) => {
-  res.type("json").send(readFileSync("openapi.json", "utf8"));
+  res
+    .type("json")
+    .send(readFileSync(new URL("../openapi.json", import.meta.url), "utf8"));
 });
 app.get("/health", async (_, res) => {
   res.set("Cache-Control", "no-store");

@@ -8,6 +8,9 @@ await isolated(async () => {
   const { migrate, pool } = await import("../dist/db.js");
   await migrate();
   const { write } = await import("../dist/users.js");
+  // A monorepo function may start in the checkout root, outside backend.
+  const cwd = process.cwd();
+  process.chdir("..");
   const { app } = await import("../dist/app.js");
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -34,7 +37,7 @@ await isolated(async () => {
     await pool.query(
       "insert into reader(reader_id,fio,group_name) values ('a','Анна','01'),('b','Борис','02');insert into book(book_code,title,author,year,udk) values ('i','Тест','Автор',2000,'82'),('j','Тест','Автор',2000,'82')",
     );
-    if (existsSync("public/site/index.html")) {
+    if (existsSync(new URL("../public/site/index.html", import.meta.url))) {
       for (const [path, status] of [
         ["", 200],
         ["catalog", 200],
@@ -48,8 +51,24 @@ await isolated(async () => {
         assert.equal(page.status, status, path);
         assert.match(await page.text(), /id="root"/);
       }
-      console.log("OK: reader routes, direct book links and HTML 404");
+      const spec = await fetch(new URL("/openapi.json", url));
+      assert.equal(spec.status, 200);
+      assert.ok((await spec.json()).paths["/reader/library"]);
+      const html = await (await fetch(new URL("/site/", url))).text();
+      const assets = [
+        ...html.matchAll(/(?:src|href)="(\/site\/assets\/[^"]+\.(?:js|css))"/g),
+      ];
+      assert.ok(assets.length >= 2);
+      for (const [, asset] of assets) {
+        const file = await fetch(new URL(asset, url));
+        assert.equal(file.status, 200);
+        assert.match(file.headers.get("content-type"), /css|javascript/);
+      }
+      console.log(
+        "OK: monorepo entry point, JS, CSS, OpenAPI, book links and HTML 404",
+      );
     }
+    process.chdir(cwd);
     async function login(login, role = "reader") {
       const password = randomUUID();
       await write(null, "users", {

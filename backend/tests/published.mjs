@@ -47,6 +47,8 @@ async function inspect() {
         (b) => Array.isArray(b.available) && Number.isInteger(b.votes),
       ),
   );
+  const spec = await get(api + "/openapi.json");
+  assert.ok((await spec.json()).paths["/reader/library"]);
   const reviews = await get(
     api + "/api/v1/reviews/" + encodeURIComponent(items[0].id),
   );

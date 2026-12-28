@@ -45,7 +45,7 @@
 
 ### Публикация
 
-Ветка main запускает `.github/workflows/publish.yml`. Временный PostgreSQL используется только для тестов. Перед публикацией изменений схемы примените миграции к рабочей базе отдельно. GitHub Pages публикует каталог frontend/dist с маршрутами через #. Для автоматической публикации Vercel можно подключить к проекту только репозиторий `dizzy-go/project_library`, задать Production Branch `main` и Root Directory `backend`. Сборке нужен доступ к соседнему каталогу `frontend`. В `backend/vercel.json` для интеграции Git разрешена только ветка main. Хук `postbuild` собирает сайт из исходников и копирует спецификацию API в public. При этом режиме в Actions ключ не нужен.
+Ветка main запускает `.github/workflows/publish.yml`. Временный PostgreSQL используется только для тестов. Перед публикацией изменений схемы примените миграции к рабочей базе отдельно. GitHub Pages публикует каталог frontend/dist с маршрутами через #. Проект `bibliouchet-api` связан с `dizzy-go/project_library` через GitHub App Vercel. Production Branch — `main`, Root Directory — `backend`. Сборке нужен доступ к соседнему каталогу `frontend`. В `backend/vercel.json` для интеграции Git разрешена только ветка main. Хук `postbuild` собирает сайт из исходников и копирует спецификацию API в public. При этом режиме в Actions ключ не нужен.
 
 Резервный вариант через Actions использует VERCEL_PROJECT_ID, VERCEL_ORG_ID и VERCEL_TOKEN с областью только этого проекта. Без ключа шаг пропускает загрузку на Vercel, публикация Pages продолжается. Не включайте оба способа автопубликации одновременно. Для разовой публикации из каталога backend доступна команда `npm run deploy:vercel`.
 
