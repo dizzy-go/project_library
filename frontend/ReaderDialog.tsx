@@ -26,7 +26,11 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
   const authenticating = registering || mode === "login";
   const close = () => open(null);
   const held = current && reserved(current);
-  const unavailable = !held && !current?.available.length;
+  const borrowed = current && reader.borrowed(current);
+  const unavailable =
+    !held && !borrowed && current && !current.available.length;
+  const waiting =
+    unavailable && reader.reading.waiting.some((w) => w.id === current.id);
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
@@ -75,7 +79,11 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                 ? "Регистрация"
                 : mode === "login"
                   ? "Вход для читателей"
-                  : "Бронирование"}
+                  : unavailable
+                    ? "Лист ожидания"
+                    : borrowed
+                      ? "Книга на руках"
+                      : "Бронирование"}
           </h2>
           {selected && !registering && (
             <div className="summary">
@@ -85,9 +93,10 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                 <p>
                   {selected.author}, {selected.year} г.
                 </p>
-                {mode === "confirm" && current?.available[0] && !held && (
-                  <small>Экземпляр {current.available[0]}</small>
-                )}
+                {mode === "confirm" &&
+                  current?.available[0] &&
+                  !held &&
+                  !borrowed && <small>Экземпляр {current.available[0]}</small>}
               </div>
             </div>
           )}
@@ -97,7 +106,9 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                 <>
                   <p>
                     {selected
-                      ? "После регистрации подтвердите бронь на книгу «" +
+                      ? (unavailable
+                          ? "После регистрации можно встать в очередь за книгой «"
+                          : "После регистрации подтвердите бронь на книгу «") +
                         selected.title +
                         "»."
                       : "Читательский билет появится в личном кабинете."}
@@ -159,17 +170,28 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
               Книга «{action.hold.title}» снова станет доступна другим
               читателям.
             </p>
+          ) : !current ? (
+            <p role="status">Издание больше не доступно в каталоге.</p>
           ) : held ? (
             <p>У вас уже есть бронь на эту книгу.</p>
+          ) : borrowed ? (
+            <p>Книга уже у вас. Срок возврата можно проверить в кабинете.</p>
           ) : unavailable ? (
-            <p role="status">Свободных экземпляров больше нет.</p>
+            <>
+              <input type="hidden" name="wait" value="1" />
+              <p role="status">
+                {waiting
+                  ? "Вы уже в листе ожидания."
+                  : "Все экземпляры заняты. В кабинете появится сообщение, когда книгу можно будет забронировать."}
+              </p>
+            </>
           ) : (
             <ReturnCalendar />
           )}
           {formError && <p role="alert">{formError}</p>}
           <button
             className="primary"
-            disabled={busy || (mode === "confirm" && (unavailable || !me))}
+            disabled={busy || (mode === "confirm" && (!current || !me))}
           >
             {busy
               ? "Подождите…"
@@ -181,7 +203,11 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
                     ? "Да, отменить"
                     : held
                       ? "Моя бронь"
-                      : "Подтвердить бронь"}
+                      : borrowed || waiting
+                        ? "Открыть кабинет"
+                        : unavailable
+                          ? "Встать в очередь"
+                          : "Подтвердить бронь"}
           </button>
           {authenticating && (
             <button

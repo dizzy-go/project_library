@@ -108,10 +108,8 @@ function Navigation({ path, active }: { path: string; active: number }) {
 
 function App() {
   const reader = useReader();
-  const { mine, holds, me, open, go, logout, refresh, error, busy } = reader;
-  const active =
-    holds?.filter((h) => h.state === "held" || h.state === "issued").length ??
-    0;
+  const { mine, me, open, go, logout, refresh, error, busy } = reader;
+  const active = reader.activeCount;
   const { path, books } = reader;
   const isHome = path === home;
   const detail = isBookPath(path);

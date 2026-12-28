@@ -38,7 +38,14 @@ for (const [isbn, binding] of Object.entries(bindings)) {
       (binding.depth > 0 && binding.depth < binding.width),
     isbn,
   );
-  if (binding.back)
+  if (binding.backSource) {
+    assert.equal(isbn, "978-5-389-24527-3");
+    assert.equal(binding.backSource, "https://fantlab.ru/edition409527");
+    assert.equal(
+      binding.back,
+      "https://fantlab.ru/images/editions/plus/big/409527_1?r=1707239768",
+    );
+  } else if (binding.back)
     assert.match(
       binding.back,
       /^https:\/\/cdn\.(ast|eksmo)\.ru\/v2\/\w+\/COVER\/cover4__w410\.jpg$/,
@@ -60,6 +67,9 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   let catalog = 0;
+  let loans = [],
+    waiting = [],
+    waitTest = false;
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.origin !== new URL(site).origin) return route.abort();
@@ -76,6 +86,15 @@ try {
       catalog++;
       return route.fulfill({ json: { items: books } });
     }
+    if (api === "auth/login")
+      return route.fulfill({
+        json: {
+          token: "local-test",
+          reader_id: "R1",
+          role: "reader",
+          full_name: "Тест чтения",
+        },
+      });
     if (api === "auth/me")
       return route.fulfill({
         json: { reader_id: "R1", role: "reader", full_name: "Тест чтения" },
@@ -84,7 +103,7 @@ try {
       return route.fulfill({
         json: {
           favorites: [],
-          loans: [],
+          loans,
           reading: {
             shelves: books.map((b) => ({
               id: b.id,
@@ -94,11 +113,20 @@ try {
             goal: 12,
             avatar: 0,
             reviews: [],
-            waiting: [],
+            waiting,
           },
         },
       });
     if (api === "reader/reading") {
+      if (waitTest) {
+        assert.deepEqual(route.request().postDataJSON(), {
+          kind: "wait",
+          book_code: "B0",
+          join: true,
+        });
+        waiting = [{ id: "B0", position: 1 }];
+        return route.fulfill({ status: 204 });
+      }
       books[0].available = ["B0"];
       return route.fulfill({
         status: 409,
@@ -165,6 +193,47 @@ try {
     await page.evaluate(() => sessionStorage.getItem("ticket")),
     null,
   );
+  waitTest = true;
+  books[0].available = [];
+  await page.goto(site + "books/B0");
+  await el(".pickup .reserve").click();
+  await el("input[name=login]").fill("reader");
+  await el("input[name=password]").fill("example-test");
+  await el("dialog[open] .primary").click();
+  await page.getByRole("button", { name: "Встать в очередь" }).click();
+  await el(".waiting").waitFor();
+  books[0].available = ["B0"];
+  await page.reload();
+  await el(".waiting .primary").waitFor();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+    0,
+  );
+  await el(".waiting .primary").click();
+  await el(".calendar").waitFor();
+  await page.keyboard.press("Escape");
+  waiting = [];
+  loans = [
+    {
+      loan_id: 22,
+      edition: "B0",
+      book_code: "B0",
+      title: "Шинель",
+      author: "Николай Гоголь",
+      issue_date: "2026-01-01",
+      due_date: "2099-01-20",
+      return_date: null,
+      reservation_id: null,
+      renewed: false,
+    },
+  ];
+  await page.goto(site + "books/B0");
+  await el(".pickup .reserve:has-text('На руках')").click();
+  await el(".row .status").waitFor();
+  assert.equal(await page.locator("nav b").textContent(), "1");
+  await page.evaluate(() => sessionStorage.clear());
   await page.route("**/BookModel-*.js", (r) => r.abort());
   await page.goto(site + "books/B1");
   await page.waitForLoadState("networkidle");
@@ -173,7 +242,7 @@ try {
   await el("dialog[open] input").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "OK: shelf, 3D, offline model fallback, reservation, 409 refresh, independent drafts and session expiry",
+    "OK: shelf, 3D, offline model fallback, reservation, 409 refresh, independent drafts, session expiry, guest waitlist, pickup and direct loans",
   );
 } finally {
   await browser.close();

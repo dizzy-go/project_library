@@ -229,10 +229,19 @@ export function Profile({ reader }: Props) {
               )}
               <p>
                 {b?.available.length
-                  ? "Появился экземпляр. Откройте книгу для бронирования."
+                  ? "Появился свободный экземпляр"
                   : "Лист ожидания · позиция " + w.position}
               </p>
             </div>
+            {b && b.available.length > 0 && (
+              <button
+                className="primary"
+                disabled={reader.busy || reader.pending}
+                onClick={() => reader.reserve(b)}
+              >
+                Забронировать
+              </button>
+            )}
             <button
               disabled={reader.pending}
               className="outline"

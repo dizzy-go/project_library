@@ -295,6 +295,11 @@ export function useReader() {
     holds?.some(
       (h) => h.state === "held" && h.title === b.title && h.author === b.author,
     );
+  const borrowed = (b: Book) =>
+    loans.find((l) => !l.return_date && l.edition === b.id);
+  const activeCount =
+    (holds?.filter((h) => h.state === "held").length ?? 0) +
+    loans.filter((l) => !l.return_date).length;
   function clearAccount() {
     revision.current++;
     pendingSave.current = false;
@@ -415,7 +420,7 @@ export function useReader() {
       void refresh();
   }
   function reserve(book: Book) {
-    if (reserved(book)) go(reservations);
+    if (reserved(book) || borrowed(book)) go(reservations);
     else open({ mode: me ? "confirm" : "login", book });
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -447,13 +452,27 @@ export function useReader() {
         open(action.book ? { mode: "confirm", book: action.book } : null);
       } else if (action.mode === "confirm") {
         if (!current || !me) return;
-        if (reserved(current)) {
+        if (reserved(current) || borrowed(current)) {
           open(null);
-          go(reservations);
+          navigate(reservations);
           return;
         }
-        if (!current.available.length) return;
         const form = new FormData(event.currentTarget);
+        if (!current.available.length) {
+          if (!reading.waiting.some((w) => w.id === current.id)) {
+            if (!form.has("wait")) return;
+            await request("reader/reading", {
+              kind: "wait",
+              book_code: current.id,
+              join: true,
+            });
+            tell("Книга добавлена в лист ожидания");
+          }
+          open(null);
+          navigate(reservations);
+          return;
+        }
+        if (!form.has("due_date")) return;
         const h = await request<{ id: number }>("reservations", {
           book_code: current.available[0],
           due_date: form.get("due_date"),
@@ -522,6 +541,8 @@ export function useReader() {
     go,
     reserve,
     reserved,
+    borrowed,
+    activeCount,
     refresh,
     submit,
     logout,

@@ -392,9 +392,11 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
                     ? "В наличии · " + available + " из " + book.copies
                     : "Все экземпляры заняты"}
                 </strong>
-                {available > 0 && !reader.reserved(book) && (
-                  <small>Выберите дату возврата в пределах 30 дней</small>
-                )}
+                {available > 0 &&
+                  !reader.reserved(book) &&
+                  !reader.borrowed(book) && (
+                    <small>Выберите дату возврата в пределах 30 дней</small>
+                  )}
               </div>
               <ReserveButton reader={reader} book={book} />
             </div>

@@ -13,7 +13,9 @@
     "pages": 344,
     "depth": 33.0,
     "hard": true,
-    "edge": "#1e6380"
+    "edge": "#1e6380",
+    "back": "https://fantlab.ru/images/editions/plus/big/409527_1?r=1707239768",
+    "backSource": "https://fantlab.ru/edition409527"
   },
   "978-5-04-092307-6": {
     "width": 115,

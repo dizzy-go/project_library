@@ -15,7 +15,13 @@ import {
   X,
 } from "lucide-react";
 import { Cover } from "./Cover";
-import { bookUrl, catalog, type Reader, type Book } from "./reader";
+import {
+  bookUrl,
+  catalog,
+  reservations,
+  type Reader,
+  type Book,
+} from "./reader";
 
 export function ReserveButton({
   reader,
@@ -26,6 +32,13 @@ export function ReserveButton({
 }) {
   const held = reader.reserved(book);
   const waiting = reader.reading.waiting.some((x) => x.id === book.id);
+  if (!held && reader.borrowed(book))
+    return (
+      <button className="reserve held" onClick={() => reader.go(reservations)}>
+        <Check aria-hidden />
+        На руках
+      </button>
+    );
   if (!book.available.length && !held)
     return (
       <button
@@ -38,7 +51,7 @@ export function ReserveButton({
                 undefined,
                 waiting ? "Вы вышли из очереди" : "Вы в листе ожидания",
               )
-            : reader.open({ mode: "login" })
+            : reader.reserve(book)
         }
       >
         {waiting ? "Выйти из очереди" : "В лист ожидания"}

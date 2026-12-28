@@ -21,6 +21,7 @@ type Binding = {
   edge: string;
   hard: boolean;
   back?: string;
+  backSource?: string;
   spine?: string;
 };
 const byIsbn: Record<string, Binding> = bindings;
@@ -266,6 +267,19 @@ export default function BookModel({ book }: { book: Book }) {
             ? " × " + binding.depth.toLocaleString("ru-RU")
             : ""}{" "}
           мм
+          {binding.backSource && (
+            <>
+              <br />
+              <a
+                className="text-link"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={binding.backSource}
+              >
+                Оборот обложки · FantLab
+              </a>
+            </>
+          )}
         </div>
       )}
     </section>
