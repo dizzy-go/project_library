@@ -102,7 +102,10 @@ export async function reserve(actor: number, reader: string, body: unknown) {
       "Выберите дату возврата от сегодняшнего дня до 30 дней вперёд.",
       422,
     );
-    await c.query("delete from waiting where reader_id=$1 and book_code=(select edition from edition_copy where book_code=$2)",[reader,b]);
+    await c.query(
+      "delete from waiting where reader_id=$1 and book_code=(select edition from edition_copy where book_code=$2)",
+      [reader, b],
+    );
     await audit(c, actor, "reserve", "reservation/" + row.id);
     return row;
   });
@@ -130,14 +133,15 @@ export async function reservationLoans(localExchange = false) {
   );
   return { items: rows, readers: readers.rows };
 }
-export async function reservations(reader: string | null) {
+export async function reservations(reader: string | null, byDue = false) {
   const { rows } = await pool.query(
     `select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,h.requested_due_date,l.due_date,l.return_date,
+ coalesce(l.return_date is null and l.due_date::date < (now() at time zone 'Europe/Moscow')::date,false) overdue,
  case when l.return_date is not null then 'returned' when h.state='held' and h.expires_at<=statement_timestamp() then 'expired' else h.state end as state
  from reservation h join book b using(book_code) join reader r using(reader_id) left join loan l on l.loan_id=h.loan_id
  where (h.reader_id=$1 or ($1 is null and ((h.state='held' and h.expires_at>statement_timestamp()) or (h.state='issued' and l.return_date is null))))
- order by h.id desc`,
-    [reader],
+ order by case when $2 then coalesce(l.due_date,h.expires_at at time zone 'Europe/Moscow') end,h.id desc`,
+    [reader, byDue],
   );
   return { items: rows };
 }

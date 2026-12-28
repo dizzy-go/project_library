@@ -189,7 +189,7 @@ api.post("/reservations", allow("reserve"), async (req, res) => {
   await reminders().catch(() => console.warn("Ошибка уведомлений"));
   res.status(201).json(result);
 });
-api.get("/reservations", async (_, res) => {
+api.get("/reservations", async (req, res) => {
   const me = res.locals.me;
   check(
     me.reader_id || me.actions.includes("operate"),
@@ -197,7 +197,7 @@ api.get("/reservations", async (_, res) => {
     "Нет доступа",
     403,
   );
-  res.json(await reservations(me.reader_id ?? null));
+  res.json(await reservations(me.reader_id ?? null, req.query.sort === "due"));
 });
 api.post("/reservations/:id/cancel", async (req, res) => {
   const me = res.locals.me;
