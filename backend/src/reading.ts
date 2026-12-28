@@ -1,3 +1,4 @@
+import { activeQueue } from "./queue.js";
 import { z } from "zod";
 import { pool, check, code, tx, audit, today } from "./db.js";
 
@@ -11,7 +12,7 @@ export async function reading(reader: string) {
  exists(select from bot_link where reader_id=$1 and chat_id is not null) linked,
  coalesce((select json_agg(json_build_object('id',book_code,'shelf',shelf,'progress',progress,'date',changed_at) order by changed_at desc) from bookshelf where reader_id=$1),'[]') shelves,
  coalesce((select json_agg(json_build_object('id',book_code,'stars',stars,'body',body)) from book_review where reader_id=$1),'[]') reviews,
- coalesce((select json_agg(json_build_object('id',w.book_code,'position',(select count(*) from waiting x where x.book_code=w.book_code and x.id<=w.id)) order by id) from waiting w where w.reader_id=$1),'[]') waiting`,
+ coalesce((select json_agg(json_build_object('id',w.book_code,'position',(select count(*) from ${activeQueue} x where x.book_code=w.book_code and x.id<=w.id)) order by id) from waiting w where w.reader_id=$1),'[]') waiting`,
     [reader],
   );
   return {
@@ -201,7 +202,7 @@ export async function renew(actor: number, reader: string, id: number) {
     check(
       !(
         await c.query(
-          "select from waiting join reader using(reader_id) join app_user using(reader_id) where book_code=$1 and reader_id<>$2 and status='active' and is_active",
+          `select from ${activeQueue} w where book_code=$1 and reader_id<>$2`,
           [l.edition, reader],
         )
       ).rowCount,

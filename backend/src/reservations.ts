@@ -1,3 +1,4 @@
+import { activeQueue } from "./queue.js";
 import { pool, check, tx, audit, code, date } from "./db.js";
 import { z } from "zod";
 
@@ -61,6 +62,18 @@ export async function reserve(actor: number, reader: string, body: unknown) {
       ).rowCount,
       "DUPLICATE_HOLD",
       "У вас уже есть бронь на это произведение",
+    );
+    check(
+      !(
+        await c.query(
+          `select from loan l join edition_copy e using(book_code)
+          where l.reader_id=$1 and l.return_date is null
+          and e.edition=(select edition from edition_copy where book_code=$2)`,
+          [reader, b],
+        )
+      ).rowCount,
+      "ALREADY_HAVE",
+      "Это издание уже у вас. Проверьте срок возврата в кабинете.",
     );
     const p = (
       await c.query("select max_active_loans from policy_setting for share")
@@ -137,11 +150,10 @@ export async function reservations(reader: string | null, byDue = false) {
   const { rows } = await pool.query(
     `select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,h.requested_due_date,l.due_date,l.return_date,
  case when $1::varchar is null then (
-   select count(*)::int from edition_copy e join waiting w on w.book_code=e.edition
-   join app_user u on u.reader_id=w.reader_id and u.is_active and u.role='reader'
-   join reader a on a.reader_id=w.reader_id and a.status='active'
+   select count(*)::int from edition_copy e join ${activeQueue} w on w.book_code=e.edition
    where e.book_code=h.book_code and w.reader_id<>h.reader_id
  ) end waiting_count,
+ coalesce(l.renewed,false) renewed,
  coalesce(l.return_date is null and l.due_date::date < (now() at time zone 'Europe/Moscow')::date,false) overdue,
  case when l.return_date is not null then 'returned' when h.state='held' and h.expires_at<=statement_timestamp() then 'expired' else h.state end as state
  from reservation h join book b using(book_code) join reader r using(reader_id) left join loan l on l.loan_id=h.loan_id

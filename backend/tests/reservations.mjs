@@ -155,6 +155,7 @@ await isolated(async () => {
       stars: 5,
       body: "Прочитано",
     };
+    await call("reservations", owner, { book_code: "j" }, 409);
     await reading(owner, review, 403);
     await reading(staff, review, 403);
     await reading(owner, { kind: "profile", avatar: 3, goal: 15 });
@@ -193,6 +194,10 @@ await isolated(async () => {
         (h) => h.id === pair[idx].id,
       ).waiting_count,
       null,
+    );
+    assert.equal(
+      (await call("reader/library", owner)).loans[0].waiting_for_return,
+      true,
     );
     await call(extension, owner, {}, 409);
     await reading(other, { ...wait, join: false });
@@ -262,7 +267,11 @@ await isolated(async () => {
       await msg(start, 346);
       assert.match(messages.at(-1), /истекла/);
       const h = await call("reservations", owner, { book_code: "i" }, 201);
-      await reminders();
+      await Promise.all([reminders(), reminders()]);
+      assert.match(
+        messages.find((x) => x.startsWith("Бронь №")),
+        /Заберите.*МСК/,
+      );
       assert.equal(messages.filter((x) => x.startsWith("Бронь №")).length, 1);
       await webhook(key, {
         callback_query: {
@@ -303,6 +312,15 @@ await isolated(async () => {
       assert.match(messages.at(-1), /Лист ожидания пуст/);
       await msg("/start");
       assert.match(messages.at(-1), /Тест.*\nВернуть до/);
+      await pool.query(
+        "insert into waiting(reader_id,book_code) values($1,'i')",
+        [pair[idx].reader_id === "a" ? "b" : "a"],
+      );
+      await msg("/start");
+      assert.match(messages.at(-1), /ждёт другой читатель/);
+      assert.ok(!buttons.some((b) => b.callback_data?.startsWith("renew:")));
+      await reading(other, { ...wait, join: false });
+      await msg("/start");
       const renewButton = buttons.find(
         (b) => b.callback_data === "renew:" + deskIssue.loan_id,
       );
