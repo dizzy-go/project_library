@@ -15,6 +15,8 @@
 | `npm run build` | `backend/public/site` для Express и Vercel | [Книга на Vercel](https://bibliouchet-api.vercel.app/site/books/B0004) |
 | `npm run build:pages` | `frontend/dist` для GitHub Pages | [Книга на Pages](https://dizzy-go.github.io/project_library/#/books/B0004) |
 
-На Pages адрес после `#` обрабатывает React. При обновлении страницы браузер загружает тот же `index.html`. В корне ветки `gh-pages` публикуются только содержимое `dist` и пустой файл `.nojekyll`. При обновлении замените старые файлы сборки в этой ветке и сохраните новый коммит. Изменения исходников отдельно в Pages не попадают.
+На Pages адрес после `#` обрабатывает React. При обновлении страницы браузер загружает тот же `index.html`. При обновлении main GitHub Actions проверяет временную базу и публикует frontend/dist. Шаг проверки запрашивает страницу, сверяет имена JavaScript и CSS текущей сборки и проверяет доступность каталога и отзывов. Не обновляйте ветку gh-pages вручную. Настройка публикации описана в [руководстве](../docs/portal.md#публикация).
+
+После сборки с той же платформы можно запустить `node ../backend/tests/published.mjs vercel` или `node ../backend/tests/published.mjs pages`. Скрипт выполняет только запросы на чтение. Имена файлов могут различаться в сборках Linux и Windows.
 
 [Цвета, типографика, компоненты и адаптивное меню](DESIGN.md)
