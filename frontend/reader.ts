@@ -20,6 +20,7 @@ export type Hold = {
   book_code: string;
   state: "held" | "cancelled" | "issued" | "expired" | "returned";
   expires_at: string;
+  return_date?: string | null;
   requested_due_date: string | null;
   due_date: string | null;
 };

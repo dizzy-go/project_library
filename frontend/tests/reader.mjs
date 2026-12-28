@@ -106,7 +106,8 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   let catalog = 0;
   let missingSpine = false;
-  let loans = [],
+  let holds = [],
+    loans = [],
     waiting = [],
     waitTest = false;
   await page.route("**/*", async (route) => {
@@ -145,6 +146,8 @@ try {
       return route.fulfill({
         json: { reader_id: "R1", role: "reader", full_name: "Тест чтения" },
       });
+    if (api === "reservations")
+      return route.fulfill({ json: { items: holds } });
     if (api === "reader/library")
       return route.fulfill({
         json: {
@@ -310,6 +313,51 @@ try {
   assert.ok(calendar.split("\r\n").every((s) => Buffer.byteLength(s) <= 75));
   assert.ok(!calendar.includes("Тест чтения"));
   await download.delete();
+  await page.getByRole("button", { name: /История выдач/ }).click();
+  await el(".record-filters input").fill("02.01.2026 ГОГОЛЬ");
+  assert.equal(await page.locator(".row").count(), 1);
+  await el(".record-filters select").selectOption({ label: "Просрочена" });
+  await page.getByText("Ничего не найдено").waitFor();
+  await el(".record-filters button").click();
+  assert.equal(await page.locator(".row").count(), 3);
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+    0,
+  );
+  holds = [
+    {
+      ...loans[0],
+      id: 401,
+      state: "expired",
+      expires_at: "2026-02-01T22:00:00Z",
+    },
+    { ...loans[1], id: 402, state: "returned" },
+    { ...loans[0], id: 403, state: "cancelled" },
+  ];
+  loans.push(
+    ...Array.from({ length: 20 }, (_, i) => ({
+      ...loans[1],
+      loan_id: 100 + i,
+    })),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /История выдач/ }).click();
+  await page.getByRole("button", { name: /Показать ещё/ }).waitFor();
+  assert.equal(await page.locator(".row").count(), 20);
+  await page.getByRole("button", { name: /Показать ещё/ }).click();
+  assert.equal(await page.locator(".row").count(), 23);
+  await page.getByRole("button", { name: /Архив · 3/ }).click();
+  await el(".record-filters input").fill("02.02.2026 №401");
+  await page.getByText("Истекла 02.02.2026").waitFor();
+  assert.equal(await page.locator(".row").count(), 1);
+  await el(".record-filters input").fill("02.01.2026");
+  await page.getByText("Возвращена 02.01.2026").waitFor();
+  await el(".record-filters input").clear();
+  await el(".record-filters select").selectOption({ label: "Отменена" });
+  assert.equal(await page.locator(".row").count(), 1);
+  await page.getByText(/Бронь №403/).waitFor();
   await page.evaluate(() => sessionStorage.clear());
   await page.goto(site + "catalog");
   await el(".search input").fill("ISBN 9785699941681");

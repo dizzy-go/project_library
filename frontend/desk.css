@@ -492,3 +492,45 @@
   margin: 0 0 12px;
   color: var(--muted);
 }
+.record-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 14px;
+}
+.record-filters label,
+.record-filters select {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+}
+.record-filters label {
+  flex: 1 1 270px;
+  gap: 8px;
+  min-width: 0;
+}
+.record-filters input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  color: inherit;
+}
+.record-filters label:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.record-filters select {
+  max-width: 100%;
+}
+.record-filters span {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}

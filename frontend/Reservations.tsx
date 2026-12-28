@@ -4,12 +4,13 @@ import { Profile, Renew } from "./Profile";
 import { TicketCard } from "./Ticket";
 import { Favorite, ReserveButton } from "./Catalog";
 import { today, bookList } from "./books";
-import { Bookmark, RefreshCw } from "lucide-react";
+import { Bookmark, RefreshCw, Search } from "lucide-react";
 import {
   catalog,
   reservations,
   bookUrl,
   ticketKey,
+  type Hold,
   type Reader,
 } from "./reader";
 import { Cover } from "./Cover";
@@ -31,11 +32,32 @@ const date = (v: string) =>
     timeZone: "Europe/Moscow",
   });
 
+function closedDate(h: Hold) {
+  if (h.state === "returned" && h.return_date)
+    return h.return_date.slice(0, 10).split("-").reverse().join(".");
+  if (h.state === "expired")
+    return new Date(h.expires_at).toLocaleDateString("ru-RU", {
+      timeZone: "Europe/Moscow",
+    });
+  return "";
+}
+
 type ReservationsProps = Readonly<{ reader: Reader }>;
 export function Reservations({ reader }: ReservationsProps) {
   const { holds, me, books, notice, refresh, go, open, busy, error } = reader;
   const loading = !holds && (me || sessionStorage.getItem(ticketKey));
   const [tab, setTab] = useState("Активные");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [limit, setLimit] = useState(20);
+  function reset() {
+    setQuery("");
+    setStatus("");
+    setLimit(20);
+  }
+  useEffect(() => {
+    reset();
+  }, [tab, me?.reader_id, notice]);
   useEffect(() => {
     if (notice) setTab(notice.state === "held" ? "Активные" : "Архив");
   }, [notice]);
@@ -50,9 +72,60 @@ export function Reservations({ reader }: ReservationsProps) {
   const saved = bookList(reader.favorites, books ?? []);
   const upcoming = loans.filter((l) => l.due_date.slice(0, 10) >= daily);
   const due = loans.filter((l) => l.due_date.slice(0, 10) <= daily);
-  const entries = tab === "Архив" ? archived : tab === "Активные" ? active : [];
-  const visibleLoans =
-    tab === "История выдач" ? reader.loans : tab === "Активные" ? direct : [];
+  const history = tab === "История выдач";
+  const archive = tab === "Архив";
+  const total = history ? reader.loans.length : archive ? archived.length : 0;
+  const normalize = (text: string) => text.toLowerCase().replaceAll("ё", "е");
+  const words = normalize(query.trim()).split(/\s+/).filter(Boolean);
+  function matches(...parts: (string | number | null)[]) {
+    const text = normalize(parts.join(" "));
+    return words.every((w) => text.includes(w));
+  }
+  const format = (d: string) => d.slice(0, 10).split("-").reverse().join(".");
+  const statuses = history
+    ? ["На руках", "Просрочена", "Возвращена"]
+    : ["Отменена", "Истекла", "Возвращена"];
+  const entries = archive
+    ? archived.filter(
+        (h) =>
+          (!status || labels[h.state] === status) &&
+          matches(
+            h.title,
+            h.author,
+            h.book_code,
+            "№" + h.id,
+            labels[h.state],
+            closedDate(h),
+          ),
+      )
+    : tab === "Активные"
+      ? active
+      : [];
+  const visibleLoans = history
+    ? reader.loans.filter((l) => {
+        const state = l.return_date
+          ? "Возвращена"
+          : l.due_date.slice(0, 10) < daily
+            ? "Просрочена"
+            : "На руках";
+        return (
+          (!status || status === state) &&
+          matches(
+            l.title,
+            l.author,
+            l.book_code,
+            state,
+            format(l.issue_date),
+            format(l.due_date),
+            l.return_date && format(l.return_date),
+          )
+        );
+      })
+    : tab === "Активные"
+      ? direct
+      : [];
+  const found = entries.length + visibleLoans.length;
+  const filtering = Boolean(total && (query || status));
   const tabs = [
     ["Активные", active.length + direct.length],
     ["Избранное", saved.length],
@@ -67,7 +140,6 @@ export function Reservations({ reader }: ReservationsProps) {
         : tab === "Архив"
           ? "Архив броней пока пуст"
           : "Здесь появятся выданные книги";
-  const format = (d: string) => d.slice(0, 10).split("-").reverse().join(".");
   const deadline = (d: string) =>
     d.slice(0, 10) < daily
       ? "Срок истёк " + format(d)
@@ -156,6 +228,49 @@ export function Reservations({ reader }: ReservationsProps) {
           </div>
         </>
       )}
+      {me && total > 0 && (
+        <div className="record-filters">
+          <label>
+            <Search aria-hidden />
+            <input
+              type="search"
+              aria-label="Поиск по истории"
+              autoComplete="off"
+              placeholder={
+                archive
+                  ? "Книга, автор, № брони или дата"
+                  : "Название, автор, код или дата"
+              }
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLimit(20);
+              }}
+            />
+          </label>
+          <select
+            aria-label="Статус записи"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setLimit(20);
+            }}
+          >
+            <option value="">Все статусы</option>
+            {statuses.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          <span role="status">
+            {found ? "Найдено " + found + " из " + total : "Ничего не найдено"}
+          </span>
+          {filtering && (
+            <button className="text-link" onClick={reset}>
+              Сбросить
+            </button>
+          )}
+        </div>
+      )}
       {notice &&
         holds?.some((h) => h.id === notice.id && h.state === notice.state) && (
           <p className="notice" role="status">
@@ -171,6 +286,7 @@ export function Reservations({ reader }: ReservationsProps) {
         </p>
       )}
       {!loading &&
+        !filtering &&
         !entries.length &&
         !visibleLoans.length &&
         !(tab === "Избранное" && saved.length) && (
@@ -199,7 +315,7 @@ export function Reservations({ reader }: ReservationsProps) {
             <ReserveButton reader={reader} book={b} />
           </article>
         ))}
-      {visibleLoans.map((l) => {
+      {visibleLoans.slice(0, history ? limit : undefined).map((l) => {
         const book = books?.find(
           (b) => l.author === b.author && l.title === b.title,
         );
@@ -223,7 +339,7 @@ export function Reservations({ reader }: ReservationsProps) {
           </article>
         );
       })}
-      {entries.map((h) => {
+      {entries.slice(0, archive ? limit : undefined).map((h) => {
         const book = books?.find(
           (b) => b.title === h.title && b.author === h.author,
         );
@@ -243,7 +359,7 @@ export function Reservations({ reader }: ReservationsProps) {
                   h.state === "held" || h.state === "issued" ? "stock" : ""
                 }
               >
-                {labels[h.state]}
+                {labels[h.state]} {closedDate(h)}
               </strong>
               {h.state === "held" &&
                 (!h.requested_due_date ||
@@ -280,6 +396,11 @@ export function Reservations({ reader }: ReservationsProps) {
           </article>
         );
       })}
+      {total > 0 && found > limit && (
+        <button className="outline" onClick={() => setLimit((n) => n + 20)}>
+          Показать ещё · {found - limit}
+        </button>
+      )}
     </section>
   );
 }
