@@ -218,10 +218,12 @@ await isolated(async () => {
     const { webhook, reminders } = await import("../dist/bot.js");
     const realFetch = globalThis.fetch;
     try {
+      let beforeGetMe;
       const messages = [];
       globalThis.fetch = async (url, init) => {
         if (!String(url).startsWith("https://api.telegram.org/"))
           return realFetch(url, init);
+        if (String(url).endsWith("/getMe")) await beforeGetMe?.();
         const data = JSON.parse(init.body);
         if (data.text) messages.push(data.text);
         return Response.json({ ok: true, result: { username: "test_bot" } });
@@ -249,6 +251,57 @@ await isolated(async () => {
       assert.match(messages.at(-1), /отменена/);
       await msg("/stop");
       assert(!(await call("reader/library", owner)).reading.linked);
+
+      await write(null, "readers", {
+        reader_id: "guard",
+        fio: "Сверка",
+        group_name: "03",
+      });
+      let guard = await login("guard");
+      const user = String((await call("auth/me", guard)).user_id);
+      const oldQR = (await call("reader/ticket", guard, {})).code;
+      const bind = async () =>
+        "/start " +
+        new URL(
+          (await call("reader/telegram", guard, { detach: false })).url,
+        ).searchParams.get("start");
+      const oldLink = await bind();
+      await write(null, "readers", { status: "blocked" }, "guard");
+      await call("reader/library", guard, undefined, 401);
+      await write(null, "readers", { status: "active" }, "guard");
+      await call("staff/scan", staff, { ticket: oldQR }, 409);
+      await msg(oldLink, 347);
+      assert.match(messages.at(-1), /истекла/);
+      const password = randomUUID();
+      await write(null, "users", { password }, user);
+      const relogin = async () =>
+        (await call("auth/login", null, { login: "guard", password })).token;
+      guard = await relogin();
+      const lastLink = await bind();
+      await msg(lastLink, 347);
+      assert((await call("reader/library", guard)).reading.linked);
+      await pool.query(
+        "insert into waiting(reader_id,book_code) values('guard','i')",
+      );
+      await write(null, "users", { is_active: false }, user);
+      await call("auth/me", guard, undefined, 401);
+      await write(null, "users", { is_active: true }, user);
+      guard = await relogin();
+      const after = (await call("reader/library", guard)).reading;
+      assert(!after.linked);
+      assert.deepEqual(after.waiting, []);
+      await msg(await bind(), 347);
+      beforeGetMe = () =>
+        write(null, "users", { password: randomUUID() }, user);
+      await call("reader/telegram", guard, { detach: false }, 401);
+      assert.equal(
+        (await pool.query("select from bot_link where reader_id='guard'"))
+          .rowCount,
+        0,
+      );
+      console.log(
+        "OK: QR, Telegram and queue revocation across reader and account changes",
+      );
     } finally {
       globalThis.fetch = realFetch;
       delete process.env.TELEGRAM_BOT_TOKEN;
@@ -277,6 +330,9 @@ await isolated(async () => {
     assert.deepEqual((await call("catalog")).items[0].available, ["i", "j"]);
     await pool.query("update reader set status='blocked' where reader_id='a'");
     await call("reservations", a, { book_code: "i" }, 403);
+    const readerCount = async () =>
+      (await pool.query("select count(*)::int n from reader")).rows[0].n;
+    const beforeRegistration = await readerCount();
     const form = {
       fio: "Петров Пётр Сергеевич",
       email: "Reader@Example.org",
@@ -323,10 +379,7 @@ await isolated(async () => {
       { ...form, email: "other@example.org", phone: "+79000000001" },
       409,
     );
-    assert.equal(
-      (await pool.query("select count(*)::int n from reader")).rows[0].n,
-      3,
-    );
+    assert.equal(await readerCount(), beforeRegistration + 1);
     for (const login of [
       "reader@example.org",
       "9000000001",
@@ -427,7 +480,7 @@ await isolated(async () => {
       201,
     );
     const local = await reservationLoans(true);
-    assert.equal(local.readers.length, 3);
+    assert.equal(local.readers.length, beforeRegistration + 1);
     assert.equal(local.items.length, synced.items.length + 1);
     const findDirect = (data) =>
       data.items.find(

@@ -69,6 +69,13 @@ export async function change(reader: string, body: unknown) {
       ])
     ).rows[0];
     check(r?.status === "active", "READER_BLOCKED", "Билет заблокирован", 403);
+    if (a.kind === "wait" && a.join) {
+      const account = await c.query(
+        "select from app_user where reader_id=$1 and is_active for share",
+        [reader],
+      );
+      check(account.rowCount, "READER_BLOCKED", "Билет заблокирован", 403);
+    }
     if (a.kind === "profile") {
       await c.query(
         "insert into reading_profile values($1,$2,$3) on conflict(reader_id) do update set avatar=excluded.avatar,goal=excluded.goal",
@@ -194,7 +201,7 @@ export async function renew(actor: number, reader: string, id: number) {
     check(
       !(
         await c.query(
-          "select from waiting where book_code=$1 and reader_id<>$2",
+          "select from waiting join reader using(reader_id) join app_user using(reader_id) where book_code=$1 and reader_id<>$2 and status='active' and is_active",
           [l.edition, reader],
         )
       ).rowCount,

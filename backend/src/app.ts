@@ -154,7 +154,7 @@ api.post("/reader/reading", allow("reserve"), async (req, res) => {
 });
 api.post("/reader/telegram", allow("reserve"), async (req, res) => {
   const { detach } = z.object({ detach: z.boolean() }).strict().parse(req.body);
-  res.json(await link(res.locals.me.reader_id, detach));
+  res.json(await link(res.locals.me.reader_id, detach, res.locals.sid));
 });
 api.post("/reader/loans/:id/renew", allow("reserve"), async (req, res) => {
   res.json(

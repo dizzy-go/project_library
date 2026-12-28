@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { pool, check, today, Problem } from "./db.js";
+import { pool, check, today, Problem, tx } from "./db.js";
 import { cancel, reservations } from "./reservations.js";
 import { renew } from "./reading.js";
 import { z } from "zod";
@@ -27,20 +27,35 @@ export async function telegram(method: string, body: object) {
   );
   return data.result;
 }
-export async function link(reader: string, detach: boolean) {
+export async function link(reader: string, detach: boolean, sid: string) {
   if (detach) {
     await pool.query("delete from bot_link where reader_id=$1", [reader]);
     return { linked: false };
   }
   const { username } = await telegram("getMe", {});
   const token = randomBytes(24).toString("base64url");
-  const result = await pool.query(
-    `insert into bot_link(reader_id,link_code,expires_at) values($1,$2,now()+interval '10 minutes')
+  // Telegram may respond after an employee revoked the session.
+  return tx(null, "telegram", async (c) => {
+    const active = await c.query(
+      `select from app_user u join reader r using(reader_id)
+       where reader_id=$1 and u.role='reader' and u.is_active and r.status='active'
+       for share of u,r`,
+      [reader],
+    );
+    check(active.rowCount, "READER_BLOCKED", "Билет заблокирован", 403);
+    const session = await c.query(
+      "select from sessions s join app_user using(user_id) where s.id=$1 and reader_id=$2 for share of s",
+      [sid, reader],
+    );
+    check(session.rowCount, "UNAUTHORIZED", "Сессия истекла", 401);
+    const result = await c.query(
+      `insert into bot_link(reader_id,link_code,expires_at) values($1,$2,now()+interval '10 minutes')
  on conflict(reader_id) do update set link_code=$2,expires_at=excluded.expires_at where bot_link.chat_id is null`,
-    [reader, token],
-  );
-  check(result.rowCount, "ALREADY_LINKED", "Telegram уже подключён");
-  return { url: "https://t.me/" + username + "?start=" + token };
+      [reader, token],
+    );
+    check(result.rowCount, "ALREADY_LINKED", "Telegram уже подключён");
+    return { url: "https://t.me/" + username + "?start=" + token };
+  });
 }
 const site = "https://bibliouchet-api.vercel.app/site/";
 const menu = [
@@ -92,7 +107,7 @@ export async function webhook(header: string | undefined, body: unknown) {
   }
   if (/^\/start [\w-]{32}$/.test(cmd)) {
     const linked = await pool.query(
-      "update bot_link set chat_id=$1,linked_at=now(),link_code=null,expires_at=null where link_code=$2 and expires_at>now() and chat_id is null and not exists(select from bot_link where chat_id=$1)",
+      "update bot_link set chat_id=$1,linked_at=now(),link_code=null,expires_at=null where link_code=$2 and expires_at>now() and chat_id is null and not exists(select from bot_link where chat_id=$1) and exists(select from reader r join app_user u using(reader_id) where r.reader_id=bot_link.reader_id and u.is_active and r.status='active')",
       [id, cmd.slice(7)],
     );
     if (!linked.rowCount)

@@ -270,11 +270,12 @@ export async function write(
       );
     }
 
+    let ticket: string | null = null;
     if (key === "users") {
       if (id) {
         const prev = (
           await c.query(
-            "select role from app_user where user_id=$1 for update",
+            "select role,reader_id from app_user where user_id=$1 for update",
             [id],
           )
         ).rows[0];
@@ -286,6 +287,7 @@ export async function write(
           "Привязку билета менять нельзя",
           422,
         );
+        ticket = prev?.reader_id;
       } else {
         check(
           (data.role === "reader") === !!data.reader_id,
@@ -341,6 +343,19 @@ export async function write(
     check(row, "NOT_FOUND", "Запись не найдена", 404);
     if (id && key === "users")
       await c.query("delete from sessions where user_id=$1", [id]);
+    if (id && key === "readers" && data.status === "blocked") {
+      ticket = id;
+      // The short-lived QR code is tied to the session and expires with it.
+      await c.query(
+        "delete from sessions using app_user u where sessions.user_id=u.user_id and u.reader_id=$1",
+        [ticket],
+      );
+    }
+    const suspended = data.is_active === false || data.status === "blocked";
+    if (ticket && (suspended || data.password_hash))
+      await c.query("delete from bot_link where reader_id=$1", [ticket]);
+    if (ticket && suspended)
+      await c.query("delete from waiting where reader_id=$1", [ticket]);
     await audit(c, actor, id ? "update" : "create", key + "/" + row[pk]);
     return row;
   });
