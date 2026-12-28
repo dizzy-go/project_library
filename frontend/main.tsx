@@ -25,6 +25,8 @@ import { ThemePicker } from "./ThemePicker";
 import "./style.css";
 import "./themes.css";
 import "./library.css";
+import "./desk.css";
+import { Commands } from "./Search";
 
 function Navigation({ path, active }: { path: string; active: number }) {
   const [expanded, setExpanded] = useState(false);
@@ -124,6 +126,19 @@ function App() {
           ? (book?.title ?? (books ? "Книга не найдена" : "Книга"))
           : "Страница не найдена";
   useEffect(() => {
+    const main = document.querySelector("main");
+    if (
+      main &&
+      matchMedia("(prefers-reduced-motion:no-preference)").matches &&
+      document.documentElement.dataset.motion === "on"
+    )
+      main.animate(
+        [
+          { opacity: 0.68, transform: "translateY(4px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 170, easing: "ease-out" },
+      );
     document.title = title + " — БиблиоУчёт";
   }, [title]);
   function follow(e: MouseEvent) {
@@ -152,6 +167,7 @@ function App() {
           </a>
           <Navigation path={path} active={active} />
           <ThemePicker />
+          <Commands reader={reader} />
           {me ? (
             <button className="account" disabled={busy} onClick={logout}>
               <LogOut aria-hidden />
@@ -203,6 +219,11 @@ function App() {
           ))}
         {!isHome && !mine && !detail && path !== catalog && <Missing />}
       </main>
+      {reader.feedback && (
+        <div role="status" className="feedback">
+          {reader.feedback}
+        </div>
+      )}
       <ReaderDialog reader={reader} />
     </>
   );

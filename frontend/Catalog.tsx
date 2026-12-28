@@ -1,3 +1,4 @@
+import { matches } from "./Search";
 import { genre } from "./books";
 import { useRef, useState } from "react";
 import {
@@ -24,6 +25,25 @@ export function ReserveButton({
   book: Book;
 }) {
   const held = reader.reserved(book);
+  const waiting = reader.reading.waiting.some((x) => x.id === book.id);
+  if (!book.available.length && !held)
+    return (
+      <button
+        className="reserve"
+        disabled={reader.pending}
+        onClick={() =>
+          reader.me
+            ? reader.update(
+                { kind: "wait", book_code: book.id, join: !waiting },
+                undefined,
+                waiting ? "Вы вышли из очереди" : "Вы в листе ожидания",
+              )
+            : reader.open({ mode: "login" })
+        }
+      >
+        {waiting ? "Выйти из очереди" : "В лист ожидания"}
+      </button>
+    );
   return (
     <button
       className={"reserve" + (held ? " held" : "")}
@@ -103,8 +123,10 @@ export function Catalog({ reader }: CatalogProps) {
       (!finder.author || b.author === finder.author) &&
       (!finder.year || String(b.year) === finder.year) &&
       (!finder.favorites || reader.favorites.includes(b.id)) &&
-      normalize([b.title, b.author, b.udk, b.id].join(" ")).includes(term),
+      matches(b, term),
   );
+  if (sort === "rating")
+    filtered.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
   if (sort === "title")
     filtered.sort((a, b) => a.title.localeCompare(b.title, "ru"));
   if (sort === "year") filtered.sort((a, b) => b.year - a.year);
@@ -186,6 +208,7 @@ export function Catalog({ reader }: CatalogProps) {
               onChange={(e) => setSort(e.target.value)}
             >
               <option value="catalog">По каталогу</option>
+              <option value="rating">По оценке</option>
               <option value="title">По названию</option>
               <option value="author">По автору</option>
               <option value="year">По году</option>
@@ -243,7 +266,7 @@ export function Catalog({ reader }: CatalogProps) {
           </p>
         )}
         {!books && !error && (
-          <p className="empty" role="status">
+          <p className="empty loading-books" role="status">
             Загружаем каталог…
           </p>
         )}
@@ -281,6 +304,9 @@ export function Catalog({ reader }: CatalogProps) {
                   <small className="edition">
                     {genre(book)} · {book.year}
                   </small>
+                  {book.votes > 0 && (
+                    <span className="score">Оценка {book.rating} из 5</span>
+                  )}
                   <small className={available ? "stock" : ""}>
                     {available
                       ? "В наличии · " + available + " из " + book.copies

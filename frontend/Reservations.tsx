@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Profile, Renew } from "./Profile";
 import { TicketCard } from "./Ticket";
 import { Favorite, ReserveButton } from "./Catalog";
 import { today, bookList } from "./books";
@@ -114,6 +115,7 @@ export function Reservations({ reader }: ReservationsProps) {
               </div>
             </dl>
           </div>
+          <Profile reader={reader} key={me.reader_id} />
           {due.map((l) => (
             <p className="due-notice" key={l.loan_id}>
               «{l.title}» · {deadline(l.due_date)}
@@ -199,6 +201,7 @@ export function Reservations({ reader }: ReservationsProps) {
                   : deadline(l.due_date)}
               </strong>
             </div>
+            <Renew reader={reader} loan={l} />
           </article>
         );
       })}
@@ -241,6 +244,12 @@ export function Reservations({ reader }: ReservationsProps) {
                 <p>{deadline(h.due_date)}</p>
               )}
             </div>
+            {h.state === "issued" && (
+              <Renew
+                reader={reader}
+                loan={reader.loans.find((l) => l.reservation_id === h.id)}
+              />
+            )}
             {h.state === "held" && (
               <button
                 disabled={busy}

@@ -7,6 +7,8 @@ export type Book = {
   year: number;
   udk: string;
   copies: number;
+  rating: number | null;
+  votes: number;
   weekly_reservations: number;
   added_at: string | null;
   available: string[];
@@ -23,6 +25,7 @@ export type Hold = {
 };
 export type Loan = {
   loan_id: number;
+  renewed: boolean;
   book_code: string;
   title: string;
   author: string;
@@ -31,7 +34,25 @@ export type Loan = {
   return_date: string | null;
   reservation_id: number | null;
 };
-type MyLibrary = { favorites: string[]; loans: Loan[] };
+export type Reading = {
+  goal: number;
+  avatar: number;
+  linked: boolean;
+  telegram: boolean;
+  shelves: { id: string; shelf: string; progress: number; date: string }[];
+  reviews: { id: string; stars: number; body: string }[];
+  waiting: { id: string; position: number }[];
+};
+const initial: Reading = {
+  goal: 12,
+  avatar: 0,
+  linked: false,
+  telegram: false,
+  shelves: [],
+  reviews: [],
+  waiting: [],
+};
+type MyLibrary = { reading: Reading; favorites: string[]; loans: Loan[] };
 const guestKey = "bibliouchet:guest-favorites";
 export type Account = {
   login: string;
@@ -114,6 +135,40 @@ export function useReader() {
   const [notice, setNotice] = useState<Pick<Hold, "id" | "state"> | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const version = useRef(0);
+  const [reading, profile] = useState(initial);
+  const [feedback, tell] = useState("");
+  const [pending, sending] = useState(false);
+  const changing = useRef(false);
+  async function update(
+    body: object,
+    path = "reader/reading",
+    ok = "Сохранено",
+  ) {
+    if (changing.current) return false;
+    const session = sessionStorage.getItem(ticketKey);
+    changing.current = true;
+    sending(true);
+    tell("");
+    try {
+      await request(path, body);
+      if (session !== sessionStorage.getItem(ticketKey)) return false;
+      await refresh();
+      tell(ok);
+      return true;
+    } catch (e) {
+      tell(message(e));
+      if (!sessionStorage.getItem(ticketKey)) clearAccount();
+      return false;
+    } finally {
+      changing.current = false;
+      sending(false);
+    }
+  }
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => tell(""), 3200);
+    return () => clearTimeout(t);
+  }, [feedback]);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [guest, setGuest] = useState(() => localList(guestKey));
   const [saved, setSaved] = useState<string[]>([]);
@@ -207,6 +262,7 @@ export function useReader() {
     setSaving(false);
     setSaved([]);
     setLoans([]);
+    profile(initial);
     setRecent([]);
     setMe(null);
     setHolds(null);
@@ -234,6 +290,7 @@ export function useReader() {
         setMe(user);
         setHolds(data.items);
         setLoans(library.loans);
+        profile(library.reading ?? initial);
         if (rev === revision.current && !pendingSave.current)
           setSaved(library.favorites);
       }
@@ -265,6 +322,7 @@ export function useReader() {
     setAction(next);
   }
   function navigate(url: string) {
+    tell("");
     if (url !== locationPath()) {
       history.replaceState({ top: window.scrollY }, "");
       history.pushState(null, "", url);
@@ -376,6 +434,10 @@ export function useReader() {
   return {
     books,
     holds,
+    reading,
+    feedback,
+    pending,
+    update,
     finder,
     setFinder,
     findBooks,

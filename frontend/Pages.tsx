@@ -1,3 +1,6 @@
+import { lazy, Suspense } from "react";
+import { Spines, BookActions, Reviews } from "./Shelves";
+const Model = lazy(() => import("./BookModel"));
 import { bookList, genre, recommend, today } from "./books";
 import { Search, Sun, Heart } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -133,6 +136,10 @@ export function Home({ reader }: { reader: Reader }) {
   const recent = bookList(reader.recent, all);
   const picks = recommend(all, [
     ...new Set([
+      ...bookList(
+        reader.reading.shelves.map((s) => s.id),
+        all,
+      ),
       ...bookList(reader.favorites, all),
       ...recent,
       ...all.filter((b) =>
@@ -287,6 +294,11 @@ export function Home({ reader }: { reader: Reader }) {
         title="Вы недавно смотрели"
         clear={reader.clearRecent}
       />
+      {all.length > 0 && (
+        <div className="wrap">
+          <Spines books={all} />
+        </div>
+      )}
       <section className="wrap guide">
         <h2>Как взять книгу</h2>
         <ol>
@@ -333,9 +345,15 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
           <ArrowLeft aria-hidden />К каталогу
         </a>
         <article className="book-page">
-          <div className="display-cover">
-            <Cover book={book} />
-          </div>
+          <Suspense
+            fallback={
+              <div className="display-cover">
+                <Cover book={book} />
+              </div>
+            }
+          >
+            <Model key={book.id} book={book} />
+          </Suspense>
           <div className="book-info">
             <div className="book-heading">
               <h1 id={"title-" + book.id}>{book.title}</h1>
@@ -375,6 +393,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
               </div>
               <ReserveButton reader={reader} book={book} />
             </div>
+            <BookActions reader={reader} book={book} />
             {edition && (
               <p className="edition-credit">
                 Обложка экземпляра может отличаться.{" "}
@@ -394,6 +413,11 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
             )}
           </div>
         </article>
+        <Reviews
+          key={book.id + (reader.me?.reader_id ?? "")}
+          book={book}
+          reader={reader}
+        />
       </div>
       <ReadingList key={book.id} books={related} title="Ещё у автора" />
     </>

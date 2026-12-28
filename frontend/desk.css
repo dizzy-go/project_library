@@ -1,0 +1,484 @@
+.quick-key {
+  color: inherit;
+  width: 40px;
+  flex-shrink: 0;
+}
+.quick-key:hover,
+.quick-key:focus-visible {
+  color: var(--gold);
+}
+.quick-key svg,
+.commands svg,
+.model-tools svg {
+  width: 20px;
+  height: 20px;
+}
+.commands {
+  padding: 24px;
+  color: var(--ink);
+  background: var(--paper);
+  width: min(92vw, 540px);
+}
+.commands .heading,
+.bookcase .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 16px;
+}
+.commands input,
+.organize select,
+.organize input,
+.preferences input[type="number"],
+.reviews textarea {
+  background: var(--paper);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  min-height: 44px;
+  padding: 8px 12px;
+  max-width: 100%;
+}
+.commands input,
+.reviews textarea {
+  width: 100%;
+}
+.commands [role="listbox"] {
+  margin-top: 12px;
+  max-height: 48dvh;
+  overflow-y: auto;
+}
+.commands [role="option"] {
+  cursor: pointer;
+  padding: 12px;
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.commands [aria-selected="true"],
+.commands [role="option"]:hover {
+  background: color-mix(in srgb, var(--blue) 12%, var(--paper));
+}
+.bookcase {
+  margin-block: 40px;
+}
+.bookcase .heading button {
+  width: 44px;
+}
+.bookcase .heading h2 {
+  flex: 1;
+}
+.shelf-frame {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 12px 24px 0;
+  border-radius: 12px 12px 4px 4px;
+  border-bottom: 12px solid color-mix(in srgb, var(--ink) 70%, var(--muted));
+  background:
+    linear-gradient(180deg, transparent 60%, #151f301a),
+    color-mix(in srgb, var(--blue) 6%, var(--paper));
+  box-shadow: 0 9px 10px -8px #11182744;
+}
+.spines {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 3px;
+  overflow-x: auto;
+  min-width: 0;
+  height: 240px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+  padding-inline: 4px;
+}
+.spines button {
+  writing-mode: vertical-rl;
+  flex: none;
+  width: 44px;
+  min-height: 160px;
+  padding: 16px 0;
+  color: #ffefc6;
+  letter-spacing: 0.01em;
+  font: 600 1rem/1.1 var(--display);
+  border-radius: 6px 6px 1px 1px;
+  background-image:
+    linear-gradient(90deg, #0004, #ffffff20 27%, transparent 60%, #0004),
+    linear-gradient(
+      transparent 8px,
+      #ffe9a783 8px 10px,
+      transparent 10px calc(100% - 10px),
+      #ffe9a783 calc(100% - 10px) calc(100% - 8px),
+      transparent calc(100% - 8px)
+    );
+  box-shadow: inset 0 1px #ffffff42;
+}
+.spines button span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 100%;
+}
+.spines button[aria-pressed="true"] {
+  transform: translateY(-8px);
+  box-shadow: 0 6px 8px #11182755;
+}
+.spines button:focus-visible {
+  outline-offset: -4px;
+  outline-color: white;
+}
+.shelf-feature {
+  flex: none;
+  width: 144px;
+  margin-bottom: 8px;
+  perspective: 700px;
+}
+.shelf-feature .cover {
+  transform: rotateY(12deg);
+  transform-origin: left center;
+}
+.shelf-feature .printed img {
+  object-fit: fill;
+  box-shadow:
+    -4px 2px 0 #202630,
+    3px 4px 8px #11182740;
+}
+.featured-title {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.profile {
+  margin-block: 24px;
+  padding: 0 0 12px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.profile summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  font-weight: 600;
+  min-height: 80px;
+  padding-top: 12px;
+}
+.profile summary:after {
+  content: "+";
+  font: 24px/1 var(--display);
+}
+.profile[open] summary:after {
+  content: "−";
+}
+.profile summary > svg {
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  color: var(--gold);
+  background: var(--night);
+  border-radius: 50%;
+}
+.profile summary span,
+.award span {
+  margin-right: auto;
+}
+.profile summary small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.profile progress {
+  width: min(200px, 30%);
+  accent-color: var(--green);
+}
+.preferences,
+.reviews {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+  margin-block: 24px;
+}
+.preferences form,
+.reviews form,
+.organize form {
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  flex-direction: row;
+}
+.preferences fieldset,
+.reviews fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  width: 100%;
+}
+.preferences legend,
+.reviews legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.preferences fieldset label,
+.reviews fieldset label {
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+.preferences fieldset input,
+.reviews fieldset input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.preferences fieldset svg,
+.reviews fieldset svg {
+  display: block;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.preferences input:checked + svg,
+.reviews input:checked + svg {
+  background: var(--night);
+  color: var(--gold);
+}
+.reviews fieldset label:has(~ label input:checked) svg,
+.reviews input:checked + svg {
+  fill: currentColor;
+}
+.preferences input:focus-visible + svg,
+.reviews input:focus-visible + svg {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.award,
+.read-percent,
+.waiting,
+.organize,
+.organize label,
+.preferences form > label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 8px;
+}
+.organize label,
+.preferences form > label {
+  margin: 0;
+}
+.read-percent,
+.waiting {
+  justify-content: space-between;
+  min-height: 44px;
+}
+.read-percent progress {
+  margin-left: auto;
+}
+.award svg {
+  color: var(--blue);
+  width: 18px;
+}
+.award span {
+  margin-left: auto;
+  margin-right: 0;
+}
+.organize {
+  margin-top: 20px;
+}
+.organize input,
+.preferences input[type="number"] {
+  width: 88px;
+}
+.reviews {
+  align-items: start;
+  margin-block: 32px;
+}
+.reviews form > label {
+  width: 100%;
+  display: block;
+}
+.reviews textarea {
+  display: block;
+  min-height: 96px;
+  margin-top: 8px;
+  resize: vertical;
+}
+.reviews blockquote {
+  margin: 16px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.link-bot button {
+  margin: 12px 12px 0 0;
+}
+.profile .collection-tabs {
+  margin-top: 16px;
+}
+.profile .collection-tabs + p {
+  margin-block: 12px;
+}
+.feedback {
+  position: fixed;
+  inset: auto 16px 24px;
+  margin: auto;
+  width: fit-content;
+  max-width: 90vw;
+  background: var(--night);
+  color: white;
+  box-shadow: 0 4px 18px #131c3222;
+  padding: 12px 20px;
+  border-radius: var(--radius);
+  z-index: 10;
+  pointer-events: none;
+}
+.ticket strong,
+.ticket span,
+.book-info,
+.ticket > div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.loading-books:before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 180px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--line) 0 17%,
+    transparent 17% 20%
+  );
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .bar .quick-key {
+    display: none;
+  }
+  .bar {
+    gap: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .preferences,
+  .reviews {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .bar .quick-key {
+    display: none;
+  }
+  .shelf-feature {
+    width: 104px;
+    align-self: center;
+  }
+  .shelf-frame {
+    padding-inline: 12px;
+    gap: 12px;
+  }
+  .bookcase .heading h2 {
+    font-size: 1.55rem;
+  }
+  .profile summary {
+    gap: 8px;
+  }
+  .profile summary span {
+    flex: 1;
+  }
+  .profile summary progress {
+    width: 100%;
+    order: 3;
+  }
+  .model-tools button {
+    width: 44px;
+    height: 44px;
+  }
+  .organize select {
+    max-width: 100%;
+  }
+  .reservations .collection-tabs {
+    gap: 4px 16px;
+  }
+  .book-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .book-page .book-heading {
+    position: relative;
+    padding-right: 52px;
+  }
+  .book-page .book-heading .favorite {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+  }
+  .book-page .book-heading {
+    grid-row: 1;
+    margin-bottom: 16px;
+  }
+  .book-page .volume,
+  .book-page .display-cover {
+    grid-column: 1/-1;
+  }
+  .book-page .volume {
+    width: min(100%, 360px);
+    margin: auto;
+  }
+  .reviews form button {
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="on"] .spines button {
+    transition: transform 160ms ease-out;
+  }
+  html[data-motion="on"] .shelf-feature .cover {
+    animation: unfold 210ms ease-out;
+  }
+  html[data-motion="on"] .brand:is(:hover, :focus-visible)::before {
+    animation: glint 540ms ease-out;
+  }
+  html[data-motion="on"] button:enabled:active:not(.spines button) {
+    scale: 0.98;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: rotateY(58deg);
+    opacity: 0.62;
+  }
+}
+@keyframes glint {
+  50% {
+    filter: brightness(1.38) saturate(0.5);
+    transform: rotateY(32deg);
+  }
+}
+@supports (backdrop-filter: blur(12px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .commands {
+      background: color-mix(in srgb, var(--paper) 95%, transparent);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .profile input:checked + svg,
+  .reviews input:checked + svg {
+    outline: 2px solid Highlight;
+  }
+}
