@@ -2,9 +2,15 @@
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-const project = JSON.parse(readFileSync(".vercel/project.json", "utf8"));
-if (project.projectName !== "bibliouchet-api")
-  throw Error("Проверьте проект Vercel.");
+const hosted =
+  process.env.VERCEL === "1" &&
+  process.env.VERCEL_ENV === "production" &&
+  !!process.env.REGISTER_TELEGRAM_BOT;
+if (!hosted) {
+  const project = JSON.parse(readFileSync(".vercel/project.json", "utf8"));
+  if (project.projectName !== "bibliouchet-api")
+    throw Error("Проверьте проект Vercel.");
+}
 const token = process.env.TELEGRAM_BOT_TOKEN;
 if (!token || !/^\d+:[\w-]{25,}$/.test(token))
   throw Error("Укажите токен через TELEGRAM_BOT_TOKEN.");
@@ -45,31 +51,39 @@ const bot = await telegram("getMe");
 const previous = await telegram("getWebhookInfo");
 if (previous.url && previous.url !== target)
   throw Error("У бота уже настроен другой сервер.");
-const expected = process.argv[2]?.replace(/^@/, "");
+const expected = (
+  hosted ? process.env.REGISTER_TELEGRAM_BOT : process.argv[2]
+)?.replace(/^@/, "");
 if (expected !== bot.username)
   throw Error(
     "Для подтверждения укажите ожидаемое имя бота первым аргументом.",
   );
-const secret = randomBytes(32).toString("hex");
-for (const [name, value] of Object.entries({
-  TELEGRAM_BOT_TOKEN: token,
-  TELEGRAM_WEBHOOK_SECRET: secret,
-})) {
-  cli(
-    [
-      "env",
-      "add",
-      name,
-      "--environment",
-      "production",
-      "--sensitive",
-      "--force",
-      "--yes",
-    ],
-    value,
-  );
+const secret = hosted
+  ? process.env.TELEGRAM_WEBHOOK_SECRET
+  : randomBytes(32).toString("hex");
+if (!secret || !/^[a-zA-Z0-9_-]{32,256}$/.test(secret))
+  throw Error("Проверьте TELEGRAM_WEBHOOK_SECRET.");
+if (!hosted) {
+  for (const [name, value] of Object.entries({
+    TELEGRAM_BOT_TOKEN: token,
+    TELEGRAM_WEBHOOK_SECRET: secret,
+  })) {
+    cli(
+      [
+        "env",
+        "add",
+        name,
+        "--environment",
+        "production",
+        "--sensitive",
+        "--force",
+        "--yes",
+      ],
+      value,
+    );
+  }
+  cli(["deploy", "--prod", "--yes"]);
 }
-cli(["deploy", "--prod", "--yes"]);
 await telegram("setWebhook", {
   url: target,
   secret_token: secret,

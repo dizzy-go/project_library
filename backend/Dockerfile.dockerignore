@@ -1,12 +1,15 @@
 **
 !backend/package*.json
 !backend/openapi.json
+!backend/vercel-postbuild.mjs
+!backend/setup-telegram.mjs
 !backend/tsconfig.json
 !backend/src/**
 !backend/migrations/*.sql
 !backend/tests/**
 !frontend/package*.json
 !frontend/tsconfig.json
+!frontend/bindings.json
 !frontend/*.ts
 !frontend/*.tsx
 !frontend/*.svg

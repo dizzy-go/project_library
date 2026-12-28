@@ -1,5 +1,6 @@
 {
   "framework": "express",
-  "crons": [{"path":"/api/v1/reminders","schedule":"0 7 * * *"}],
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
+  "crons": [{ "path": "/api/v1/reminders", "schedule": "0 7 * * *" }],
   "regions": ["fra1"]
 }

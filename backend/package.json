@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "migrate": "node dist/main.js migrate",
     "demo": "node dist/main.js demo",
-    "test": "npm run build && node tests/check.mjs"
+    "test": "npm run build && node tests/check.mjs && node tests/telegram.mjs",
+    "postbuild": "node vercel-postbuild.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.8",
