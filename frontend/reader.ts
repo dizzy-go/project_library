@@ -222,6 +222,7 @@ export function useReader() {
     genre: "",
     author: "",
     year: "",
+    view: "",
     stock: false,
     favorites: false,
   });
@@ -231,6 +232,7 @@ export function useReader() {
       genre: "",
       author: "",
       year: "",
+      view: "",
       stock: false,
       favorites: false,
       ...filter,

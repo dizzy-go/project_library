@@ -8,6 +8,8 @@ import {
   type Book,
   type Reader,
 } from "./reader";
+import { showcase } from "./showcase";
+import { picturedEdition } from "./editions";
 const normal = (s: string) => s.toLowerCase().replaceAll("ё", "е").trim();
 function close(a: string, b: string) {
   if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false;
@@ -25,6 +27,11 @@ function close(a: string, b: string) {
 export function matches(b: Book, term: string) {
   const source = normal([b.title, b.author, b.udk, b.id].join(" "));
   const q = normal(term);
+  const digits = q.replace(/^isbn(?:-13)?[: ]*/, "").replace(/[\s\-‐‑–]/g, "");
+  if (/^97[89]\d{10}$/.test(digits))
+    return [picturedEdition(b), showcase(b)].some(
+      (e) => e?.isbn.replaceAll("-", "") === digits,
+    );
   if (source.includes(q)) return true;
   const words = source.split(/[^\p{L}\p{N}]+/u);
   return q
@@ -93,7 +100,7 @@ export function Commands({ reader }: { reader: Reader }) {
           </button>
         </div>
         <input
-          aria-label="Название, автор или раздел"
+          aria-label="Название, автор, ISBN или раздел"
           placeholder="Название, автор или раздел"
           value={term}
           role="combobox"

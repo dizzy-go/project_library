@@ -1,4 +1,10 @@
-import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,23 +15,10 @@ import {
 } from "lucide-react";
 import { Cover } from "./Cover";
 import type { Book } from "./reader";
-import { picturedEdition } from "./editions";
-import bindings from "./bindings.json";
+import type { Showcase } from "./showcase";
 import "./volume.css";
 
-type Binding = {
-  width: number;
-  height: number;
-  depth: number | null;
-  pages: number;
-  edge: string;
-  hard: boolean;
-  back?: string;
-  backSource?: string;
-  spine?: string;
-};
-const byIsbn: Record<string, Binding> = bindings;
-function geometry(b: Binding): CSSProperties {
+function geometry(b: Showcase): CSSProperties {
   const depth = b.depth ?? b.pages * 0.045 + (b.hard ? 4 : 1);
   // One scale for all three axes. Depth estimates are never shown as measurements.
   return {
@@ -37,31 +30,50 @@ function geometry(b: Binding): CSSProperties {
   } as CSSProperties;
 }
 
-function Print({ src }: { src?: string }) {
-  const [ready, show] = useState(false);
-  if (!src) return null;
-  return (
+const clamp = (v: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, v));
+export default function BookModel({
+  book,
+  binding,
+}: {
+  book: Book;
+  binding: Showcase;
+}) {
+  const [images, mark] = useState(0);
+  const [failed, fail] = useState(false);
+  const [flat, toggle] = useState(false);
+  // Three independent loads. A duplicate load event must not unlock an incomplete book.
+  const ready = images === 7;
+  const scene = useRef<HTMLDivElement>(null);
+  const returnTo3D = useRef<HTMLButtonElement>(null);
+  function changeView(next: boolean) {
+    toggle(next);
+    requestAnimationFrame(() =>
+      (next ? returnTo3D : scene).current?.focus({ preventScroll: true }),
+    );
+  }
+  useEffect(() => {
+    if (ready || failed) return;
+    const timeout = setTimeout(() => fail(true), 12000);
+    return () => clearTimeout(timeout);
+  }, [ready, failed]);
+  const print = (src: string, flag: number) => (
     <img
       className="publisher-print"
       src={src}
       alt=""
       draggable={false}
-      decoding="async"
       referrerPolicy="no-referrer"
-      data-ready={ready}
-      onLoad={() => show(true)}
-      onError={() => show(false)}
+      decoding="async"
+      onLoad={() => mark((n) => n | flag)}
+      onError={() => fail(true)}
     />
   );
-}
-const clamp = (v: number, min: number, max: number) =>
-  Math.max(min, Math.min(max, v));
-export default function BookModel({ book }: { book: Book }) {
-  const isbn = picturedEdition(book)?.isbn;
-  const binding = isbn ? byIsbn[isbn] : undefined;
-  const initial = matchMedia("(prefers-reduced-motion: reduce)").matches
-    ? { yaw: 0, tilt: 0, zoom: 1 }
-    : { yaw: 23, tilt: -6, zoom: 1 };
+  const initial =
+    matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    document.documentElement.dataset.motion === "off"
+      ? { yaw: 0, tilt: 0, zoom: 1 }
+      : { yaw: 23, tilt: -6, zoom: 1 };
   const [pose, set] = useState(initial);
   const start = useRef<{
     x: number;
@@ -115,150 +127,187 @@ export default function BookModel({ book }: { book: Book }) {
     ],
     ["Сбросить вид", RotateCcw, reset],
   ] as const;
-  if (!window.CSS?.supports("transform-style", "preserve-3d"))
+  if (failed || !window.CSS?.supports("transform-style", "preserve-3d"))
     return (
       <div className="display-cover">
         <Cover book={book} />
       </div>
     );
   return (
-    <section className="volume" aria-label="Объёмная модель книги">
-      <div
-        className="turntable"
-        role="group"
-        tabIndex={0}
-        aria-label="Вращайте книгу стрелками или перетаскиванием. Плюс, минус и двойное нажатие меняют масштаб. Home возвращает исходный вид, End показывает оборот."
-        onKeyDown={(e) => {
-          if (e.altKey || e.ctrlKey || e.metaKey) return;
-          switch (e.key) {
-            case "ArrowRight":
-              turn(15);
-              break;
-            case "ArrowLeft":
-              turn(-15);
-              break;
-            case "ArrowUp":
-            case "ArrowDown":
-              set({
-                ...pose,
-                tilt: clamp(
-                  pose.tilt + (e.key === "ArrowUp" ? 8 : -8),
-                  -38,
-                  38,
-                ),
-              });
-              break;
-            case "+":
-            case "=":
-              zoom(0.15);
-              break;
-            case "-":
-              zoom(-0.15);
-              break;
-            case "Home":
-              reset();
-              break;
-            case "End":
-              face(180);
-              break;
-            default:
-              return;
-          }
-          e.preventDefault();
-        }}
-        onDoubleClick={() => set((p) => ({ ...p, zoom: p.zoom > 1 ? 1 : 1.3 }))}
-        onPointerDown={(e) => {
-          if (!e.isPrimary || e.button !== 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          start.current = {
-            ...pose,
-            x: e.clientX,
-            y: e.clientY,
-            id: e.pointerId,
-          };
-          move(true);
-        }}
-        onPointerMove={drag}
-        onLostPointerCapture={stop}
-        onPointerCancel={stop}
-        onPointerUp={stop}
+    <>
+      {flat && (
+        <div className="display-cover">
+          <Cover book={book} />
+          <button
+            ref={returnTo3D}
+            className="outline"
+            onClick={() => changeView(false)}
+          >
+            Смотреть в 3D
+          </button>
+        </div>
+      )}
+      <section
+        hidden={flat}
+        aria-busy={!ready}
+        className="volume"
+        aria-label="Объёмная модель книги"
       >
+        {!ready && (
+          <div className="loading-volume" role="status">
+            <Cover book={book} />
+            Загружаем 3D…
+          </div>
+        )}
         <div
-          className="binding"
-          aria-hidden="true"
-          data-moving={moving}
-          style={{
-            ...(binding && geometry(binding)),
-            transform:
-              "scale(" +
-              pose.zoom +
-              ") rotateX(" +
-              pose.tilt +
-              "deg) rotateY(" +
-              pose.yaw +
-              "deg)",
+          ref={scene}
+          className="turntable"
+          style={
+            {
+              "--shadow-size": 0.2 + Math.abs(Math.cos(angle)) * 0.8,
+              "--light": Math.sin(angle),
+            } as CSSProperties
+          }
+          role="group"
+          tabIndex={0}
+          aria-label="Вращайте книгу стрелками или перетаскиванием. Плюс, минус и двойное нажатие меняют масштаб. Home возвращает исходный вид, End показывает оборот."
+          onKeyDown={(e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            switch (e.key) {
+              case "ArrowRight":
+                turn(15);
+                break;
+              case "ArrowLeft":
+                turn(-15);
+                break;
+              case "ArrowUp":
+              case "ArrowDown":
+                set({
+                  ...pose,
+                  tilt: clamp(
+                    pose.tilt + (e.key === "ArrowUp" ? 8 : -8),
+                    -38,
+                    38,
+                  ),
+                });
+                break;
+              case "+":
+              case "=":
+                zoom(0.15);
+                break;
+              case "-":
+                zoom(-0.15);
+                break;
+              case "Home":
+                reset();
+                break;
+              case "End":
+                face(180);
+                break;
+              default:
+                return;
+            }
+            e.preventDefault();
           }}
+          onDoubleClick={() =>
+            set((p) => ({ ...p, zoom: p.zoom > 1 ? 1 : 1.3 }))
+          }
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            start.current = {
+              ...pose,
+              x: e.clientX,
+              y: e.clientY,
+              id: e.pointerId,
+            };
+            move(true);
+          }}
+          onPointerMove={drag}
+          onLostPointerCapture={stop}
+          onPointerCancel={stop}
+          onPointerUp={stop}
         >
           <div
-            className="jacket"
+            className="binding"
+            aria-hidden="true"
+            data-moving={moving}
             style={{
-              filter:
-                "brightness(" + (0.89 + 0.13 * Math.cos(angle - 0.32)) + ")",
+              ...geometry(binding),
+              transform:
+                "scale(" +
+                pose.zoom +
+                ") rotateX(" +
+                pose.tilt +
+                "deg) rotateY(" +
+                pose.yaw +
+                "deg)",
             }}
           >
-            <Cover book={book} />
-          </div>
-          <div className="backboard">
-            <div className="back-print">
-              <small>Макет оборота</small>
-              <strong>{book.title}</strong>
-              <span>{book.author}</span>
-              <small>{isbn ? "ISBN " + isbn : book.id}</small>
+            <div
+              className="jacket"
+              style={{
+                filter:
+                  "brightness(" + (0.89 + 0.13 * Math.cos(angle - 0.32)) + ")",
+              }}
+            >
+              {print(binding.front, 1)}
             </div>
-            <Print src={binding?.back} />
+            <div className="backboard">{print(binding.back, 2)}</div>
+            <div className="binding-spine">{print(binding.spine, 4)}</div>
+            <div className="leaf-edge" />
+            <div className="leaf-top" />
+            <div className="leaf-bottom" />
           </div>
-          <div className="binding-spine">
-            <span>{book.title}</span>
-            <small>{book.author}</small>
-            <Print src={binding?.spine} />
-          </div>
-          <div className="leaf-edge" />
-          <div className="leaf-top" />
-          <div className="leaf-bottom" />
         </div>
-      </div>
-      <span className="model-status" role="status">
-        {!moving &&
-          (Math.abs(Math.cos(angle)) < 0.3
-            ? Math.sin(angle) > 0
-              ? "Корешок"
-              : "Страницы"
-            : back
-              ? "Оборот"
-              : "Обложка") +
-            ", масштаб " +
-            Math.round(pose.zoom * 100) +
-            "%"}
-      </span>
-      <div className="model-tools">
-        {actions.map(([label, Icon, fn]) => (
-          <button
-            type="button"
-            key={Icon.displayName ?? label}
-            title={label}
-            aria-label={label}
-            disabled={
-              (Icon === Plus && pose.zoom >= 1.3) ||
-              (Icon === Minus && pose.zoom <= 0.7)
-            }
-            onClick={fn}
-          >
-            <Icon aria-hidden />
-          </button>
-        ))}
-      </div>
-      {binding && (
+        <span className="model-status" role="status">
+          {!moving &&
+            (Math.abs(Math.cos(angle)) < 0.3
+              ? Math.sin(angle) > 0
+                ? "Корешок"
+                : "Страницы"
+              : back
+                ? "Оборот"
+                : "Обложка") +
+              ", масштаб " +
+              Math.round(pose.zoom * 100) +
+              "%"}
+        </span>
+        <div className="model-tools">
+          {actions.map(([label, Icon, fn]) => (
+            <button
+              type="button"
+              key={Icon.displayName ?? label}
+              title={label}
+              aria-label={label}
+              disabled={
+                (Icon === Plus && pose.zoom >= 1.3) ||
+                (Icon === Minus && pose.zoom <= 0.7)
+              }
+              onClick={fn}
+            >
+              <Icon aria-hidden />
+            </button>
+          ))}
+        </div>
         <div className="binding-caption">
+          <a
+            className="text-link"
+            target="_blank"
+            rel="noopener noreferrer"
+            href={binding.source}
+          >
+            {binding.alternate ? "Другое издание" : "Издание в 3D"} · Эксмо
+          </a>
+          {binding.alternate && (
+            <>
+              <br />
+              {binding.title}
+            </>
+          )}
+          <br />
+          ISBN {binding.isbn}
+          <br />
           {binding.hard ? "Твёрдый переплёт" : "Мягкая обложка"} ·{" "}
           {binding.pages} стр.
           <br />
@@ -267,21 +316,13 @@ export default function BookModel({ book }: { book: Book }) {
             ? " × " + binding.depth.toLocaleString("ru-RU")
             : ""}{" "}
           мм
-          {binding.backSource && (
-            <>
-              <br />
-              <a
-                className="text-link"
-                target="_blank"
-                rel="noopener noreferrer"
-                href={binding.backSource}
-              >
-                Оборот обложки · FantLab
-              </a>
-            </>
+          {binding.alternate && (
+            <button className="text-link" onClick={() => changeView(true)}>
+              Обложка из каталога
+            </button>
           )}
         </div>
-      )}
-    </section>
+      </section>
+    </>
   );
 }

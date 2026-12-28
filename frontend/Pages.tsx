@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
+import { showcase } from "./showcase";
 import { picturedEdition } from "./editions";
 import { Cover } from "./Cover";
 import { Favorite, ReserveButton } from "./Catalog";
@@ -344,6 +345,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
   const { books } = reader;
   const about = synopsis(book);
   const edition = picturedEdition(book);
+  const model = showcase(book);
   const related =
     books
       ?.filter((b) => b.author === book.author && b.id !== book.id)
@@ -357,7 +359,11 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
         </a>
         <article className="book-page">
           <Suspense fallback={<StaticCover book={book} />}>
-            <Model key={book.id} book={book} />
+            {model ? (
+              <Model key={book.id} book={book} binding={model} />
+            ) : (
+              <StaticCover book={book} />
+            )}
           </Suspense>
           <div className="book-info">
             <div className="book-heading">
@@ -403,7 +409,8 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
             <BookActions key={book.id} reader={reader} book={book} />
             {edition && (
               <p className="edition-credit">
-                Обложка экземпляра может отличаться.{" "}
+                Обложка в каталоге · ISBN {edition.isbn}. Библиотечный экземпляр
+                может отличаться.{" "}
                 <a
                   href={edition.source}
                   target="_blank"

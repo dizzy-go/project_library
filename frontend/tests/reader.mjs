@@ -56,6 +56,44 @@ for (const [isbn, binding] of Object.entries(bindings)) {
       binding.back.replace("cover4__w410", "spine__h600"),
     );
 }
+const alternatives = JSON.parse(
+  await readFile(new URL("../alternatives.json", import.meta.url), "utf8"),
+);
+const complete = new Set();
+for (const [key, base] of Object.entries(bindings)) {
+  const model = alternatives[key] ?? base;
+  const isbn = model.isbn ?? key;
+  const code = isbn.replaceAll("-", "");
+  assert.match(code, /^97[89]\d{10}$/);
+  assert.equal(
+    [...code].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0) % 10,
+    0,
+    isbn,
+  );
+  assert.ok(
+    model.width > 0 &&
+      model.depth > 0 &&
+      model.height > model.width &&
+      model.pages > 0,
+  );
+  assert.equal(model.spine, model.back.replace("cover4__w410", "spine__h600"));
+  if (model.front) {
+    assert.equal(
+      model.front,
+      model.back.replace("cover4__w410", "cover1__w820"),
+    );
+    const id = model.source.match(
+      /^https:\/\/eksmo\.ru\/book\/[\w-]+-ITD(\d+)\/$/,
+    );
+    assert.ok(
+      id && model.front.includes("/ITD" + id[1].padStart(15, "0") + "/"),
+      isbn,
+    );
+    assert.ok(!base.spine);
+  }
+  complete.add(isbn);
+}
+assert.equal(complete.size, 48);
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage({
@@ -67,11 +105,19 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   let catalog = 0;
+  let missingSpine = false;
   let loans = [],
     waiting = [],
     waitTest = false;
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
+    if (u.origin === "https://cdn.eksmo.ru") {
+      if (missingSpine && u.pathname.includes("/spine")) return route.abort();
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="52"></svg>',
+      });
+    }
     if (u.origin !== new URL(site).origin) return route.abort();
     if (u.pathname.startsWith("/site/")) {
       const file = u.pathname.startsWith("/site/assets/")
@@ -152,8 +198,8 @@ try {
   await el(".turntable").waitFor();
   assert.equal(catalog, 1);
   assert.match(await el(".binding-caption").innerText(), /112 × 165 × 4 мм/);
-  assert.equal(await page.locator(".publisher-print").count(), 2);
-  assert.equal(await page.locator(".publisher-print:visible").count(), 0);
+  assert.equal(await page.locator(".publisher-print").count(), 3);
+  assert.equal(await page.locator(".publisher-print:visible").count(), 3);
   assert.equal(
     await el(".turntable").evaluate((el) => getComputedStyle(el).touchAction),
     "pan-y pinch-zoom",
@@ -234,6 +280,30 @@ try {
   await el(".row .status").waitFor();
   assert.equal(await page.locator("nav b").textContent(), "1");
   await page.evaluate(() => sessionStorage.clear());
+  await page.goto(site + "catalog");
+  await el(".search input").fill("ISBN 9785699941681");
+  await el(".shelf h3 a").waitFor();
+  assert.equal(await page.locator(".shelf article").count(), 1);
+  await el(".search input").fill("978-5-04-111303-2");
+  await el('a[href$="books/B2"]').waitFor();
+  await el(".advanced").click();
+  const view = page.getByLabel("Все издания в 3D");
+  await view.selectOption({ label: "Мягкая обложка" });
+  assert.equal(await page.locator(".shelf article").count(), 0);
+  await view.selectOption({ label: "Твёрдый переплёт" });
+  assert.equal(await page.locator(".shelf article").count(), 1);
+  await page.goto(site + "books/B2");
+  await el(".binding-caption").waitFor();
+  assert.match(await el(".binding-caption").innerText(), /Другое издание/);
+  await el(".binding-caption button").click();
+  await el(".display-cover button:focus").click();
+  await el(".turntable").waitFor();
+  await el(".turntable:focus").waitFor();
+  missingSpine = true;
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await el(".display-cover").waitFor();
+  assert.equal(await page.locator(".turntable").count(), 0);
   await page.route("**/BookModel-*.js", (r) => r.abort());
   await page.goto(site + "books/B1");
   await page.waitForLoadState("networkidle");

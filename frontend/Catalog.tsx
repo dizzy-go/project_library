@@ -1,3 +1,4 @@
+import { showcase } from "./showcase";
 import { matches } from "./Search";
 import { genre } from "./books";
 import { useRef, useState } from "react";
@@ -101,6 +102,7 @@ export function Catalog({ reader }: CatalogProps) {
   const reset = () => {
     change({
       query: "",
+      view: "",
       stock: false,
       favorites: false,
       genre: "",
@@ -122,6 +124,10 @@ export function Catalog({ reader }: CatalogProps) {
       label: "Все годы",
       options: [...new Set(books?.map((b) => String(b.year)))].sort().reverse(),
     },
+    view: {
+      label: "Все издания в 3D",
+      options: ["Твёрдый переплёт", "Мягкая обложка"],
+    },
   };
   const advanced = Object.keys(fields) as (keyof typeof fields)[];
   const count = advanced.filter((k) => finder[k]).length;
@@ -131,6 +137,8 @@ export function Catalog({ reader }: CatalogProps) {
   const term = normalize(query.trim());
   const filtered = (books ?? []).filter(
     (b) =>
+      (!finder.view ||
+        showcase(b)?.hard === (finder.view === "Твёрдый переплёт")) &&
       (!inStock || b.available.length) &&
       (!finder.genre || genre(b) === finder.genre) &&
       (!finder.author || b.author === finder.author) &&
@@ -160,7 +168,7 @@ export function Catalog({ reader }: CatalogProps) {
               ref={search}
               aria-label="Поиск по каталогу"
               list="suggestions"
-              placeholder="Название, автор или УДК"
+              placeholder="Название, автор, УДК или ISBN"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -316,6 +324,7 @@ export function Catalog({ reader }: CatalogProps) {
                   <p>{book.author}</p>
                   <small className="edition">
                     {genre(book)} · {book.year}
+                    {showcase(book) && " · 3D"}
                   </small>
                   {book.votes > 0 && (
                     <span className="score">Оценка {book.rating} из 5</span>
