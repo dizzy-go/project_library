@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import { reading, reviews, change, renew, staffHistory } from "./reading.js";
 import { webhook, link, reminders } from "./bot.js";
 import {
@@ -180,13 +181,21 @@ api.post("/staff/scan", ops, async (req, res) => {
   const { ticket } = z.object({ ticket: ticketCode }).strict().parse(req.body);
   res.json(await ticketOwner(ticket));
 });
+function notifyReaders() {
+  const run = reminders().catch(() => console.warn("Ошибка уведомлений"));
+  if (process.env.VERCEL) {
+    waitUntil(run);
+    return;
+  }
+  return run;
+}
 api.post("/reservations", allow("reserve"), async (req, res) => {
   const result = await reserve(
     res.locals.id,
     res.locals.me.reader_id,
     req.body,
   );
-  await reminders().catch(() => console.warn("Ошибка уведомлений"));
+  await notifyReaders();
   res.status(201).json(result);
 });
 api.get("/reservations", async (req, res) => {
@@ -212,7 +221,7 @@ api.post("/reservations/:id/cancel", async (req, res) => {
     me.reader_id ?? null,
     id.parse(req.params.id),
   );
-  await reminders().catch(() => console.warn("Ошибка уведомлений"));
+  await notifyReaders();
   res.json(result);
 });
 api.use(allow("read"));
@@ -273,7 +282,7 @@ api.post("/loans/:id/return", ops, async (req, res) => {
     req.body,
     id.parse(req.params.id),
   );
-  await reminders().catch(() => console.warn("Ошибка уведомлений"));
+  await notifyReaders();
   res.json(result);
 });
 for (const key of ["overdue", "kpi"])

@@ -26,6 +26,7 @@ export type Hold = {
 export type Loan = {
   loan_id: number;
   renewed: boolean;
+  edition: string | null;
   book_code: string;
   title: string;
   author: string;
@@ -308,7 +309,9 @@ export function useReader() {
   }
   useEffect(() => {
     void refresh();
-    const update = () => void refresh();
+    const update = () => {
+      if (!document.hidden) void refresh();
+    };
     const timer = setInterval(update, 20000);
     window.addEventListener("focus", update);
     return () => {
@@ -335,6 +338,7 @@ export function useReader() {
     const previous = history.scrollRestoration;
     history.scrollRestoration = "manual";
     function back(event: PopStateEvent) {
+      tell("");
       setPath(currentPath());
       open(null);
       setNotice(null);

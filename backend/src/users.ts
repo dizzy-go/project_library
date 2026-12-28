@@ -109,7 +109,7 @@ export async function register(body: unknown) {
     throw new Problem(
       422,
       "VALIDATION",
-      messages[field] ?? "Проверьте поля регистрации",
+      messages[String(field)] ?? "Проверьте поля регистрации",
     );
   }
   const input = parsed.data;

@@ -165,7 +165,7 @@ export function Reviews({ reader, book }: Props) {
   const [version, reload] = useState(0);
   const mine = reader.reading.reviews.find((x) => x.id === book.id);
   const eligible = reader.loans.some(
-    (l) => l.title === book.title && l.author === book.author && l.return_date,
+    (l) => l.edition === book.id && l.return_date,
   );
   useEffect(() => {
     let stale = false;

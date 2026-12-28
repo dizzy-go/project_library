@@ -128,6 +128,7 @@ export async function webhook(header: string | undefined, body: unknown) {
     try {
       if (match[1] === "cancel") {
         await cancel(user.user_id, user.reader_id, num);
+        await reminders().catch(() => {});
         return send("Бронь №" + num + " отменена.");
       }
       const l = await renew(user.user_id, user.reader_id, num);

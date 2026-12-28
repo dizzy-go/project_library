@@ -18,8 +18,8 @@ async function savedBooks(reader: string) {
 export async function library(reader: string) {
   const favorites = await savedBooks(reader);
   const { rows: loans } = await pool.query(
-    `select l.loan_id,l.renewed,l.book_code,b.title,b.author,l.issue_date,l.due_date,l.return_date,
-      h.id as reservation_id from loan l join book b using(book_code)
+    `select e.edition,l.loan_id,l.renewed,l.book_code,b.title,b.author,l.issue_date,l.due_date,l.return_date,
+      h.id as reservation_id from loan l join book b using(book_code) left join edition_copy e using(book_code)
       left join reservation h on h.loan_id=l.loan_id
       where l.reader_id=$1 order by l.issue_date desc,l.loan_id desc`,
     [reader],
