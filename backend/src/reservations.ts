@@ -153,6 +153,10 @@ export async function reservations(reader: string | null, byDue = false) {
    select count(*)::int from edition_copy e join ${activeQueue} w on w.book_code=e.edition
    where e.book_code=h.book_code and w.reader_id<>h.reader_id
  ) end waiting_count,
+ case when h.state='held' and h.expires_at>statement_timestamp()
+        then ((h.expires_at - interval '1 microsecond') at time zone 'Europe/Moscow')::date
+      when h.state='issued' and l.return_date is null then l.due_date::date
+ end - (statement_timestamp() at time zone 'Europe/Moscow')::date as deadline_days,
  coalesce(l.renewed,false) renewed,
  coalesce(l.return_date is null and l.due_date::date < (now() at time zone 'Europe/Moscow')::date,false) overdue,
  case when l.return_date is not null then 'returned' when h.state='held' and h.expires_at<=statement_timestamp() then 'expired' else h.state end as state

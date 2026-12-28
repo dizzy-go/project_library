@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { saveDeadlines } from "./deadlines";
+import { pickupDeadline, saveDeadlines } from "./deadlines";
 import { Profile, Renew } from "./Profile";
 import { TicketCard } from "./Ticket";
 import { Favorite, ReserveButton } from "./Catalog";
@@ -22,15 +22,12 @@ const labels = {
   expired: "Истекла",
   returned: "Возвращена",
 };
-const date = (v: string) =>
-  new Date(v).toLocaleString("ru-RU", {
-    year: "numeric",
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Moscow",
-  });
+function pickupText(value: string) {
+  const { day, until } = pickupDeadline(value);
+  return (
+    "Заберите " + day.split("-").reverse().join(".") + " " + until + " (МСК)"
+  );
+}
 
 function closedDate(h: Hold) {
   if (h.state === "returned" && h.return_date)
@@ -63,6 +60,9 @@ export function Reservations({ reader }: ReservationsProps) {
   }, [notice]);
   const active =
     holds?.filter((h) => h.state === "held" || h.state === "issued") ?? [];
+  const pickups = active.filter(
+    (h) => h.state === "held" && Date.parse(h.expires_at) > Date.now(),
+  );
   const archived =
     holds?.filter((h) => h.state !== "held" && h.state !== "issued") ?? [];
   const daily = today();
@@ -191,21 +191,29 @@ export function Reservations({ reader }: ReservationsProps) {
             </dl>
           </div>
           <Profile reader={reader} key={me.reader_id} />
-          {upcoming.length > 0 && (
+          {(upcoming.length > 0 || pickups.length > 0) && (
             <details className="calendar-export">
-              <summary>Сроки возврата в календаре</summary>
+              <summary>Получение и возврат в календаре</summary>
               <p>
-                В файл войдут сегодняшние и будущие даты возврата. После
-                продления скачайте его заново.
+                В календарь попадут сроки получения броней и предстоящие
+                возвраты. После изменений скачайте файл заново. Отменённые
+                события удалите из календаря вручную.
               </p>
               <button
                 className="outline"
-                onClick={() => saveDeadlines(upcoming)}
+                onClick={() => saveDeadlines(upcoming, pickups)}
               >
                 Скачать календарь (.ics)
               </button>
             </details>
           )}
+          {pickups
+            .filter((h) => pickupDeadline(h.expires_at).day === daily)
+            .map((h) => (
+              <p className="due-notice" key={"pickup-" + h.id}>
+                «{h.title}» · Сегодня последний день получения
+              </p>
+            ))}
           {due.map((l) => (
             <p className="due-notice" key={l.loan_id}>
               «{l.title}» · {deadline(l.due_date)}
@@ -361,13 +369,7 @@ export function Reservations({ reader }: ReservationsProps) {
               >
                 {labels[h.state]} {closedDate(h)}
               </strong>
-              {h.state === "held" &&
-                (!h.requested_due_date ||
-                  new Date(h.expires_at).toLocaleDateString("sv-SE", {
-                    timeZone: "Europe/Moscow",
-                  }) <= h.requested_due_date) && (
-                  <p>Заберите до {date(h.expires_at)} (мск)</p>
-                )}
+              {h.state === "held" && <p>{pickupText(h.expires_at)}</p>}
               {h.state === "held" && h.requested_due_date && (
                 <p>
                   Дата возврата —{" "}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Cat,
   Bird,
@@ -42,9 +42,20 @@ function Telegram({ reader }: { reader: Reader }) {
   const [url, set] = useState("");
   const [failed, error] = useState(false);
   const [busy, wait] = useState(false);
+  const linked = reader.reading.linked;
+  useEffect(() => {
+    if (!url) return;
+    if (linked) {
+      set("");
+      return;
+    }
+    const timer = window.setTimeout(() => set(""), 10 * 60 * 1000);
+    return () => window.clearTimeout(timer);
+  }, [url, linked]);
   if (!reader.reading.telegram) return null;
   async function link() {
     wait(true);
+    set("");
     error(false);
     try {
       const result = await request<{ url?: string }>("reader/telegram", {

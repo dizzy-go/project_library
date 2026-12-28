@@ -65,9 +65,10 @@ const menu = [
     { text: "Лист ожидания", callback_data: "waiting" },
   ],
   [
+    { text: "Сроки сегодня", callback_data: "today" },
     { text: "Найти книгу", callback_data: "search" },
-    { text: "Открыть каталог", url: site + "catalog" },
   ],
+  [{ text: "Открыть каталог", url: site + "catalog" }],
 ];
 const chat = z.object({
   id: z.number().int().positive(),
@@ -93,7 +94,7 @@ export async function webhook(header: string | undefined, body: unknown) {
   if (!parsed.success) return;
   const q = parsed.data.callback_query;
   const m = q?.message ?? parsed.data.message;
-  if (!m) return;
+  if (!m || (!q && !m.text)) return;
   const id = m.chat.id;
   const send = (text: string, buttons: object[][] = menu) =>
     telegram("sendMessage", {
@@ -101,7 +102,7 @@ export async function webhook(header: string | undefined, body: unknown) {
       text,
       reply_markup: { inline_keyboard: buttons },
     });
-  const cmd = q?.data ?? m.text ?? "";
+  const cmd = q?.data ?? m.text?.trim() ?? "";
   if (q)
     await telegram("answerCallbackQuery", { callback_query_id: q.id }).catch(
       () => {},
@@ -126,7 +127,7 @@ export async function webhook(header: string | undefined, body: unknown) {
   }
   if (cmd === "/help")
     return send(
-      "Напишите название или автора, например «Пушкин». Можно искать по коду из каталога.\n/list — брони и выдачи\n/waiting — очередь\n/stop — отключить уведомления",
+      "Напишите название или автора, например «Пушкин». Можно искать по коду из каталога.\n/today — что забрать и вернуть сегодня, просрочки\n/list — брони и выдачи\n/waiting — очередь\n/stop — отключить уведомления",
     );
   const search = !q && (cmd.startsWith("/search ") || !cmd.startsWith("/"));
   if (cmd === "search" || cmd === "/search" || search) {
@@ -272,22 +273,29 @@ export async function webhook(header: string | undefined, body: unknown) {
       throw e;
     }
   }
-  if (!["list", "/list", "/start"].includes(cmd))
+  const urgent = cmd === "/today" || (!!q && cmd === "today");
+  const date = today();
+  if (!urgent && !["list", "/list", "/start"].includes(cmd))
     return send("Команда не найдена. Список команд — /help.");
   // Issued reservations are already in loan. Reading the two sets in one
   // snapshot avoids both duplicates and missed checkouts during handover.
   const { rows: active } = await pool.query(
-    `select b.title,h.id,h.expires_at,null::int loan_id,null::timestamp due_date,false renewed,false waiting_for_return,
-      h.expires_at at time zone 'Europe/Moscow' deadline
+    `select * from (select b.title,h.id,h.expires_at,null::int loan_id,null::timestamp due_date,false renewed,false waiting_for_return,
+      (h.expires_at - interval '1 microsecond') at time zone 'Europe/Moscow' deadline
       from live_hold h join book b using(book_code) where h.reader_id=$1
       union all
       select b.title,null,null,l.loan_id,l.due_date,l.renewed,${waitingForReturn},l.due_date
       from loan l join book b using(book_code) left join edition_copy e using(book_code) where l.reader_id=$1 and l.return_date is null
-      order by deadline, title limit 20`,
-    [user.reader_id],
+      ) items where not $2::boolean or deadline::date <= $3::date
+      order by deadline, title, id, loan_id limit 20`,
+    [user.reader_id, urgent, date],
   );
-  const date = today();
-  if (!active.length) return send("Сейчас нет действующих броней и выдач.");
+  if (!active.length)
+    return send(
+      urgent
+        ? "На сегодня нет броней к получению, возвратов или просрочек."
+        : "Сейчас нет действующих броней и выдач.",
+    );
   for (const h of active) {
     const held = h.id !== null;
     const overdue = !held && h.due_date.slice(0, 10) < date;
@@ -302,7 +310,11 @@ export async function webhook(header: string | undefined, body: unknown) {
         "»\n" +
         (held
           ? "Бронь №" + h.id + " · " + pickup(h.expires_at)
-          : (overdue ? "Срок истёк " : "Вернуть до ") +
+          : (overdue
+              ? "Срок истёк "
+              : h.due_date.slice(0, 10) === date
+                ? "Вернуть сегодня, "
+                : "Вернуть до ") +
             format(h.due_date) +
             (h.renewed
               ? " · срок уже продлён"
@@ -316,7 +328,7 @@ export async function webhook(header: string | undefined, body: unknown) {
 function pickup(value: Date) {
   const end = new Date(value);
   const local = new Date(end.getTime() + 3 * 3600000);
-  if (local.toISOString().slice(11) === "00:00:00.000")
+  if (local.toISOString().endsWith("T00:00:00.000Z"))
     return (
       "Заберите до конца дня " +
       format(new Date(local.getTime() - 1).toISOString()) +

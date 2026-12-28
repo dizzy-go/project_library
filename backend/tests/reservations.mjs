@@ -286,6 +286,8 @@ await isolated(async () => {
       assert.ok(buttons.some((b) => b.url?.endsWith("/books/i")));
       await msg("несуществующая", 346);
       assert.match(messages.at(-1), /не нашлось/);
+      await msg("/today", 346);
+      assert.match(messages.at(-1), /Подключить/);
       await msg("/waiting", 346);
       assert.match(messages.at(-1), /Подключить/);
       await msg(start);
@@ -299,6 +301,22 @@ await isolated(async () => {
         /Заберите.*МСК/,
       );
       assert.equal(messages.filter((x) => x.startsWith("Бронь №")).length, 1);
+      const oldDemo = process.env.DEMO;
+      try {
+        process.env.DEMO = "false";
+        await msg("/today");
+        assert.match(messages.at(-1), /На сегодня нет/);
+        await pool.query(
+          "update reservation set expires_at=((now() at time zone 'Europe/Moscow')::date + 1)::timestamp at time zone 'Europe/Moscow' where id=$1",
+          [h.id],
+        );
+        await msg(" /today ");
+        assert.match(messages.at(-1), /Заберите до конца дня .*МСК/);
+        assert.ok(buttons.some((b) => b.callback_data === "ask:" + h.id));
+      } finally {
+        if (oldDemo === undefined) delete process.env.DEMO;
+        else process.env.DEMO = oldDemo;
+      }
       await webhook(key, {
         callback_query: {
           id: "q",
@@ -326,6 +344,14 @@ await isolated(async () => {
       assert.ok(buttons.some((b) => b.callback_data === "waiting:0"));
       await pool.query("delete from waiting where book_code like 'p%'");
       await pool.query("delete from book where book_code like 'p%'");
+      await webhook(key, {
+        callback_query: {
+          id: "stale",
+          data: "waiting:5",
+          message: { chat: { id: 345, type: "private" } },
+        },
+      });
+      assert.match(messages.at(-1), /Очередь изменилась/);
       // A regular desk checkout bypasses reservations. Resolve the wait for
       // any copy of this edition and offer renewal once, just as on the site.
       await pool.query(
@@ -355,6 +381,35 @@ await isolated(async () => {
       );
       await msg("/waiting");
       assert.match(messages.at(-1), /Лист ожидания пуст/);
+      const {
+        rows: [original],
+      } = await pool.query(
+        "select issue_date,due_date from loan where loan_id=$1",
+        [deskIssue.loan_id],
+      );
+      await pool.query(
+        "update loan set issue_date='2026-11-27', due_date='2026-12-01' where loan_id=$1",
+        [deskIssue.loan_id],
+      );
+      await webhook(key, {
+        callback_query: {
+          id: "today",
+          data: "today",
+          message: { chat: { id: 345, type: "private" } },
+        },
+      });
+      assert.match(messages.at(-1), /Вернуть сегодня, 01.12.2026/);
+      await pool.query(
+        "update loan set due_date='2026-11-30' where loan_id=$1",
+        [deskIssue.loan_id],
+      );
+      await msg("/today");
+      assert.match(messages.at(-1), /Срок истёк 30.11.2026/);
+      assert.ok(!buttons.some((b) => b.callback_data?.startsWith("renew:")));
+      await pool.query(
+        "update loan set issue_date=$2,due_date=$3 where loan_id=$1",
+        [deskIssue.loan_id, original.issue_date, original.due_date],
+      );
       await msg("/start");
       assert.match(messages.at(-1), /Тест.*\nВернуть до/);
       await pool.query(
@@ -567,11 +622,22 @@ await isolated(async () => {
       201,
     );
     assert.equal(sameDay.requested_due_date, day(0));
+    assert.equal(
+      (await call("reservations", staff)).items.find((x) => x.id === sameDay.id)
+        .deadline_days,
+      0,
+    );
     const zone = process.env.LIBRARY_TZ || "Europe/Moscow";
     const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
     assert.equal(localDate.format(Date.parse(sameDay.expires_at) - 1), day(0));
     assert.equal(localDate.format(Date.parse(sameDay.expires_at)), day(1));
     await call("reservations/" + sameDay.id + "/cancel", account.token, {});
+    assert.equal(
+      (await call("reservations", account.token)).items.find(
+        (x) => x.id === sameDay.id,
+      ).deadline_days,
+      null,
+    );
     const hold = await call(
       "reservations",
       account.token,
@@ -593,6 +659,11 @@ await isolated(async () => {
     );
     const synced = await call(sync, staff);
     assert.equal(issued.due_date.slice(0, 10), day(30));
+    assert.equal(
+      (await call("reservations", staff)).items.find((x) => x.id === hold.id)
+        .deadline_days,
+      30,
+    );
     assert.ok(
       synced.items.some(
         (item) =>
@@ -650,6 +721,16 @@ await isolated(async () => {
     const older = await call("staff/history", staff, { q: query, page: 2 });
     assert.equal(older.items.length, 5);
     assert.equal(older.has_more, false);
+    const sorted = [...archivePage.items, ...older.items].map((r) =>
+      Date.parse(r.closed_at),
+    );
+    assert.deepEqual(
+      sorted,
+      [...sorted].sort((a, b) => b - a),
+    );
+    const pastEnd = await call("staff/history", staff, { q: query, page: 3 });
+    assert.deepEqual(pastEnd.items, []);
+    assert.equal(pastEnd.has_more, false);
     assert.equal(
       new Set([...archivePage.items, ...older.items].map((r) => r.id)).size,
       205,

@@ -1,4 +1,4 @@
-import type { Loan } from "./reader";
+import type { Hold, Loan } from "./reader";
 
 // RFC 5545 counts bytes, not characters. Never split a UTF-8 code point.
 function fold(line: string) {
@@ -17,7 +17,29 @@ function fold(line: string) {
   return out;
 }
 
-export function saveDeadlines(loans: Loan[]) {
+const zone = "Europe/Moscow";
+const moscowDay = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
+const moscowTime = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: zone,
+  hour: "2-digit",
+  minute: "2-digit",
+});
+// The pickup window excludes its end. At midnight the last usable day is yesterday.
+export function pickupDeadline(value: string) {
+  const end = Date.parse(value);
+  const day = moscowDay.format(end - 1);
+  const until =
+    day === moscowDay.format(end)
+      ? "до " + moscowTime.format(end)
+      : "до конца дня";
+  return { day, until };
+}
+
+function escapeText(value: string) {
+  return value.replace(/[\\,;]/g, "\\$&").replace(/\r\n?|\n/g, "\\n");
+}
+
+export function saveDeadlines(loans: Loan[], pickups: Hold[]) {
   const stamp =
     new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const lines = [
@@ -25,11 +47,23 @@ export function saveDeadlines(loans: Loan[]) {
     "VERSION:2.0",
     "PRODID:-//BiblioUchet//Returns//RU",
   ];
+  for (const h of pickups) {
+    if (h.state !== "held" || Date.parse(h.expires_at) <= Date.now()) continue;
+    const { day, until } = pickupDeadline(h.expires_at);
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:pickup-" + h.id + "@bibliouchet-api.vercel.app",
+      "DTSTAMP:" + stamp,
+      "DTSTART;VALUE=DATE:" + day.replaceAll("-", ""),
+      "CLASS:PRIVATE",
+      "TRANSP:TRANSPARENT",
+      "SUMMARY:Забрать «" + escapeText(h.title) + "» " + until + " (МСК)",
+      "END:VEVENT",
+    );
+  }
   for (const l of loans) {
     const day = l.due_date.slice(0, 10).replaceAll("-", "");
-    const title = l.title
-      .replace(/[\\,;]/g, "\\$&")
-      .replace(/\r\n?|\n/g, "\\n");
+    const title = escapeText(l.title);
     lines.push(
       "BEGIN:VEVENT",
       "UID:loan-" + l.loan_id + "@bibliouchet-api.vercel.app",

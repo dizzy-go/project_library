@@ -148,6 +148,8 @@ try {
       });
     if (api === "reservations")
       return route.fulfill({ json: { items: holds } });
+    if (api === "reader/telegram")
+      return route.fulfill({ json: { url: "https://t.me/test?start=local" } });
     if (api === "reader/library")
       return route.fulfill({
         json: {
@@ -159,6 +161,7 @@ try {
               progress: 15,
               shelf: "reading",
             })),
+            telegram: true,
             goal: 12,
             avatar: 0,
             reviews: [],
@@ -358,6 +361,44 @@ try {
   await el(".record-filters select").selectOption({ label: "Отменена" });
   assert.equal(await page.locator(".row").count(), 1);
   await page.getByText(/Бронь №403/).waitFor();
+  holds = [
+    {
+      ...loans[0],
+      id: 501,
+      state: "held",
+      expires_at: "2099-01-31T21:00:00Z",
+      requested_due_date: "2099-01-31",
+    },
+    {
+      ...loans[0],
+      id: 502,
+      state: "held",
+      expires_at: "2099-02-02T09:30:00Z",
+      requested_due_date: null,
+    },
+  ];
+  loans = [];
+  await page.reload();
+  await page.getByText("Заберите 31.01.2099 до конца дня (МСК)").waitFor();
+  await page.getByText("Заберите 02.02.2099 до 12:30 (МСК)").waitFor();
+  await el(".calendar-export summary").click();
+  const pickupFile = page.waitForEvent("download");
+  await el(".calendar-export button").click();
+  const pickupDownload = await pickupFile;
+  const pickupICS = (
+    await readFile(await pickupDownload.path(), "utf8")
+  ).replaceAll("\r\n ", "");
+  assert.ok(pickupICS.includes("DTSTART;VALUE=DATE:20990131\r\n"));
+  assert.ok(pickupICS.includes("до 12:30 (МСК)"));
+  assert.equal(pickupICS.split("\r\nEND:VEVENT").length, 3);
+  assert.ok(!pickupICS.includes("\r\nEND:VEVENT»"));
+  await pickupDownload.delete();
+  await el(".profile summary").click();
+  await page.clock.install();
+  await page.getByRole("button", { name: "Подключить Telegram" }).click();
+  await el(".link-bot a").waitFor();
+  await page.clock.fastForward(601000);
+  await el(".link-bot a").waitFor({ state: "detached" });
   await page.evaluate(() => sessionStorage.clear());
   await page.goto(site + "catalog");
   await el(".search input").fill("ISBN 9785699941681");
