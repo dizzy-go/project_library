@@ -478,3 +478,17 @@
     outline: 2px solid Highlight;
   }
 }
+.calendar-export {
+  margin-block: 12px 20px;
+}
+.calendar-export summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: 10px;
+  color: var(--blue);
+  font-weight: 600;
+}
+.calendar-export p {
+  margin: 0 0 12px;
+  color: var(--muted);
+}

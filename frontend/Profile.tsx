@@ -20,6 +20,8 @@ export function Renew({ reader, loan }: { reader: Reader; loan?: Loan }) {
     return null;
   return loan.renewed ? (
     <small>Срок продлён</small>
+  ) : loan.waiting_for_return ? (
+    <small>Продлить нельзя. Книгу ждёт другой читатель.</small>
   ) : (
     <button
       className="outline"

@@ -26,6 +26,7 @@ export type Hold = {
 export type Loan = {
   loan_id: number;
   renewed: boolean;
+  waiting_for_return?: boolean;
   edition: string | null;
   book_code: string;
   title: string;

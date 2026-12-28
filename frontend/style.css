@@ -796,6 +796,7 @@ form .primary {
   .row .cover {
     grid-row: 1/3;
   }
+  .row > small,
   .row button {
     grid-column: 3;
     justify-self: start;
@@ -872,6 +873,7 @@ form .primary {
   .row .cover {
     grid-row: 1/4;
   }
+  .row > small,
   .row button,
   .status {
     grid-column: 2;

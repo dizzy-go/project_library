@@ -279,6 +279,37 @@ try {
   await el(".pickup .reserve:has-text('На руках')").click();
   await el(".row .status").waitFor();
   assert.equal(await page.locator("nav b").textContent(), "1");
+  await page.getByRole("button", { name: "Продлить на 7 дней" }).waitFor();
+  loans[0].waiting_for_return = true;
+  loans[0].title =
+    "Проверка, заголовок; " + "Книга ".repeat(15) + "\nEND:VEVENT";
+  loans.push(
+    { ...loans[0], loan_id: 23, return_date: "2026-01-02" },
+    { ...loans[0], loan_id: 24, due_date: "2001-01-01" },
+  );
+  await page.reload();
+  await page.getByText(/Книгу ждёт другой читатель/).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Продлить на 7 дней" }).count(),
+    0,
+  );
+  await el(".calendar-export summary").click();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+    0,
+  );
+  const file = page.waitForEvent("download");
+  await el(".calendar-export button").click();
+  const download = await file;
+  const calendar = await readFile(await download.path(), "utf8");
+  assert.ok(calendar.includes("DTSTART;VALUE=DATE:20990120\r\n"));
+  assert.equal(calendar.split("\r\nEND:VEVENT").length, 2);
+  assert.ok(calendar.includes("Проверка\\, заголовок\\;"));
+  assert.ok(calendar.split("\r\n").every((s) => Buffer.byteLength(s) <= 75));
+  assert.ok(!calendar.includes("Тест чтения"));
+  await download.delete();
   await page.evaluate(() => sessionStorage.clear());
   await page.goto(site + "catalog");
   await el(".search input").fill("ISBN 9785699941681");

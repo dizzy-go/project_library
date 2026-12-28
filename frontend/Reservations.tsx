@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { saveDeadlines } from "./deadlines";
 import { Profile, Renew } from "./Profile";
 import { TicketCard } from "./Ticket";
 import { Favorite, ReserveButton } from "./Catalog";
@@ -22,6 +23,7 @@ const labels = {
 };
 const date = (v: string) =>
   new Date(v).toLocaleString("ru-RU", {
+    year: "numeric",
     day: "numeric",
     month: "long",
     hour: "2-digit",
@@ -46,6 +48,7 @@ export function Reservations({ reader }: ReservationsProps) {
   const loans = reader.loans.filter((l) => !l.return_date);
   const direct = loans.filter((l) => !l.reservation_id);
   const saved = bookList(reader.favorites, books ?? []);
+  const upcoming = loans.filter((l) => l.due_date.slice(0, 10) >= daily);
   const due = loans.filter((l) => l.due_date.slice(0, 10) <= daily);
   const entries = tab === "Архив" ? archived : tab === "Активные" ? active : [];
   const visibleLoans =
@@ -116,6 +119,21 @@ export function Reservations({ reader }: ReservationsProps) {
             </dl>
           </div>
           <Profile reader={reader} key={me.reader_id} />
+          {upcoming.length > 0 && (
+            <details className="calendar-export">
+              <summary>Сроки возврата в календаре</summary>
+              <p>
+                В файл войдут сегодняшние и будущие даты возврата. После
+                продления скачайте его заново.
+              </p>
+              <button
+                className="outline"
+                onClick={() => saveDeadlines(upcoming)}
+              >
+                Скачать календарь (.ics)
+              </button>
+            </details>
+          )}
           {due.map((l) => (
             <p className="due-notice" key={l.loan_id}>
               «{l.title}» · {deadline(l.due_date)}
