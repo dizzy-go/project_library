@@ -61,8 +61,9 @@ const site = "https://bibliouchet-api.vercel.app/site/";
 const menu = [
   [
     { text: "Брони и выдачи", callback_data: "list" },
-    { text: "Открыть каталог", url: site + "catalog" },
+    { text: "Лист ожидания", callback_data: "waiting" },
   ],
+  [{ text: "Открыть каталог", url: site + "catalog" }],
 ];
 const chat = z.object({
   id: z.number().int().positive(),
@@ -130,6 +131,45 @@ export async function webhook(header: string | undefined, body: unknown) {
     return send("Откройте кабинет на сайте и нажмите «Подключить Telegram».", [
       [{ text: "Кабинет", url: site + "reservations" }],
     ]);
+  if (cmd === "waiting" || cmd === "/waiting") {
+    const { rows } = await pool.query(
+      `select b.title,w.book_code,(select count(*) from waiting x where x.book_code=w.book_code and x.id<=w.id) position,
+       exists(select from edition_copy e join book c using(book_code) left join live_hold h using(book_code)
+          where e.edition=w.book_code and c.status='available' and h.id is null) available
+       from waiting w join book b using(book_code) where w.reader_id=$1 order by available desc,w.id limit 6`,
+      [user.reader_id],
+    );
+    if (!rows.length)
+      return send(
+        "Лист ожидания пуст. Если все экземпляры заняты, откройте книгу в каталоге и встаньте в очередь.",
+      );
+    const entries = rows.slice(0, 5);
+    const lines = entries.map(
+      (w, i) =>
+        i +
+        1 +
+        ". «" +
+        w.title.slice(0, 150) +
+        "» — " +
+        (w.available ? "можно забронировать" : "позиция " + w.position),
+    );
+    const links = entries.map((w, i) => [
+      {
+        text: i + 1 + ". " + w.title.slice(0, 48),
+        url: site + "books/" + encodeURIComponent(w.book_code),
+      },
+    ]);
+    return send(
+      [
+        "Лист ожидания",
+        ...lines,
+        rows.length > 5
+          ? "Весь список доступен в кабинете."
+          : "Откройте книгу, чтобы проверить наличие.",
+      ].join("\n"),
+      [...links, [{ text: "Кабинет", url: site + "reservations" }], ...menu],
+    );
+  }
   const match = /^(ask|cancel|renew):(\d{1,9})$/.exec(cmd);
   if (match && q) {
     const num = Number(match[2]);

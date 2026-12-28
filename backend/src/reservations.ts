@@ -136,6 +136,12 @@ export async function reservationLoans(localExchange = false) {
 export async function reservations(reader: string | null, byDue = false) {
   const { rows } = await pool.query(
     `select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,h.requested_due_date,l.due_date,l.return_date,
+ case when $1::varchar is null then (
+   select count(*)::int from edition_copy e join waiting w on w.book_code=e.edition
+   join app_user u on u.reader_id=w.reader_id and u.is_active and u.role='reader'
+   join reader a on a.reader_id=w.reader_id and a.status='active'
+   where e.book_code=h.book_code and w.reader_id<>h.reader_id
+ ) end waiting_count,
  coalesce(l.return_date is null and l.due_date::date < (now() at time zone 'Europe/Moscow')::date,false) overdue,
  case when l.return_date is not null then 'returned' when h.state='held' and h.expires_at<=statement_timestamp() then 'expired' else h.state end as state
  from reservation h join book b using(book_code) join reader r using(reader_id) left join loan l on l.loan_id=h.loan_id

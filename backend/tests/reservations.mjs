@@ -182,6 +182,18 @@ await isolated(async () => {
       (await call("reader/library", other)).reading.waiting.length,
       1,
     );
+    assert.equal(
+      (await call("reservations", staff)).items.find(
+        (h) => h.id === pair[idx].id,
+      ).waiting_count,
+      1,
+    );
+    assert.equal(
+      (await call("reservations", owner)).items.find(
+        (h) => h.id === pair[idx].id,
+      ).waiting_count,
+      null,
+    );
     await call(extension, owner, {}, 409);
     await reading(other, { ...wait, join: false });
     await pool.query("update book set status='available' where book_code='j'");
@@ -266,6 +278,17 @@ await isolated(async () => {
         "insert into waiting(reader_id,book_code) values($1,'i')",
         [pair[idx].reader_id],
       );
+      await msg("/waiting");
+      assert.match(messages.at(-1), /Тест.*можно забронировать/);
+      assert.ok(buttons.some((b) => b.url?.endsWith("/books/i")));
+      await pool.query(
+        "update book set status='on_loan' where book_code in ('i','j')",
+      );
+      await msg("/waiting");
+      assert.match(messages.at(-1), /Тест.*позиция 1/);
+      await pool.query(
+        "update book set status='available' where book_code in ('i','j')",
+      );
       const deskIssue = await call(
         "loans",
         staff,
@@ -276,6 +299,8 @@ await isolated(async () => {
         (await call("reader/library", owner)).reading.waiting,
         [],
       );
+      await msg("/waiting");
+      assert.match(messages.at(-1), /Лист ожидания пуст/);
       await msg("/start");
       assert.match(messages.at(-1), /Тест.*\nВернуть до/);
       const renewButton = buttons.find(
