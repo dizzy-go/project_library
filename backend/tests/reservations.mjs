@@ -201,7 +201,14 @@ await isolated(async () => {
     assert.equal(snapshot[0].return_date, null);
     await call(path + "/issue", staff, {}, 409);
     assert.equal((await call("reservations", owner)).items[0].state, "issued");
+    // Return an older loan after a newer cancellation.
+    const newer = await call("reservations", other, { book_code: "j" }, 201);
+    await call("reservations/" + newer.id + "/cancel", other, {});
     const back = await call("loans/" + issue.loan_id + "/return", staff, {});
+    assert.equal(
+      (await call("staff/history", staff)).items[0].id,
+      pair[idx].id,
+    );
     await reading(owner, review);
     assert.equal((await call("reviews/i")).items[0].body, review.body);
     assert.equal((await call("catalog")).items[0].rating, 5);
@@ -219,13 +226,17 @@ await isolated(async () => {
     const realFetch = globalThis.fetch;
     try {
       let beforeGetMe;
+      let buttons;
       const messages = [];
       globalThis.fetch = async (url, init) => {
         if (!String(url).startsWith("https://api.telegram.org/"))
           return realFetch(url, init);
         if (String(url).endsWith("/getMe")) await beforeGetMe?.();
         const data = JSON.parse(init.body);
-        if (data.text) messages.push(data.text);
+        if (data.text) {
+          messages.push(data.text);
+          buttons = data.reply_markup?.inline_keyboard.flat();
+        }
         return Response.json({ ok: true, result: { username: "test_bot" } });
       };
       process.env.TELEGRAM_BOT_TOKEN = "test";
@@ -249,6 +260,42 @@ await isolated(async () => {
         },
       });
       assert.match(messages.at(-1), /отменена/);
+      // A regular desk checkout bypasses reservations. Resolve the wait for
+      // any copy of this edition and offer renewal once, just as on the site.
+      await pool.query(
+        "insert into waiting(reader_id,book_code) values($1,'i')",
+        [pair[idx].reader_id],
+      );
+      const deskIssue = await call(
+        "loans",
+        staff,
+        { reader_id: pair[idx].reader_id, book_code: "j" },
+        201,
+      );
+      assert.deepEqual(
+        (await call("reader/library", owner)).reading.waiting,
+        [],
+      );
+      await msg("/start");
+      assert.match(messages.at(-1), /Тест.*\nВернуть до/);
+      const renewButton = buttons.find(
+        (b) => b.callback_data === "renew:" + deskIssue.loan_id,
+      );
+      assert.ok(renewButton);
+      await webhook(key, {
+        callback_query: {
+          id: "extend",
+          data: renewButton.callback_data,
+          message: { chat: { id: 345, type: "private" } },
+        },
+      });
+      assert.match(messages.at(-1), /Новый срок возврата/);
+      await msg("/start");
+      assert.match(messages.at(-1), /уже продлён/);
+      assert(!buttons.some((b) => b.callback_data?.startsWith("renew:")));
+      await call("loans/" + deskIssue.loan_id + "/return", staff, {});
+      await msg("/start");
+      assert.match(messages.at(-1), /нет действующих/);
       await msg("/stop");
       assert(!(await call("reader/library", owner)).reading.linked);
 
@@ -310,6 +357,9 @@ await isolated(async () => {
     console.log(
       "OK: reading, concurrent renew, queue, reviews, staff history, Telegram mock",
     );
+    const history = await call("staff/history", staff);
+    assert.equal(history.items[0].state, "cancelled");
+    assert.ok(Date.parse(history.items[0].closed_at));
     const closed = [{ ...snapshot[0], return_date: back.return_date }];
     assert.deepEqual((await call(sync, staff)).items, closed);
     assert.deepEqual((await call(sync, staff)).items, closed);
@@ -470,6 +520,8 @@ await isolated(async () => {
     );
     process.env.DEMO = "true";
     const { reservationLoans } = await import("../dist/reservations.js");
+    // Either participant can win the race at the start of this test.
+    await write(null, "readers", { status: "active" }, "a");
     const direct = await call(
       "loans",
       staff,
@@ -481,7 +533,7 @@ await isolated(async () => {
     );
     const local = await reservationLoans(true);
     assert.equal(local.readers.length, beforeRegistration + 1);
-    assert.equal(local.items.length, synced.items.length + 1);
+    assert.equal(local.items.length, synced.items.length + 2);
     const findDirect = (data) =>
       data.items.find(
         (row) => row.external_loan_id === direct.external_loan_id,

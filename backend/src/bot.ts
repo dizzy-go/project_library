@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { pool, check, today, Problem, tx } from "./db.js";
-import { cancel, reservations } from "./reservations.js";
+import { cancel } from "./reservations.js";
 import { renew } from "./reading.js";
 import { z } from "zod";
 
@@ -60,7 +60,7 @@ export async function link(reader: string, detach: boolean, sid: string) {
 const site = "https://bibliouchet-api.vercel.app/site/";
 const menu = [
   [
-    { text: "Мои брони", callback_data: "list" },
+    { text: "Брони и выдачи", callback_data: "list" },
     { text: "Открыть каталог", url: site + "catalog" },
   ],
 ];
@@ -153,13 +153,28 @@ export async function webhook(header: string | undefined, body: unknown) {
       throw e;
     }
   }
-  const active = (await reservations(user.reader_id)).items.filter((x) =>
-    ["held", "issued"].includes(x.state),
+  // Issued reservations are already in loan. Reading the two sets in one
+  // snapshot avoids both duplicates and missed checkouts during handover.
+  const { rows: active } = await pool.query(
+    `select b.title,h.id,h.expires_at,null::int loan_id,null::timestamp due_date,false renewed,
+      h.expires_at at time zone 'Europe/Moscow' deadline
+      from live_hold h join book b using(book_code) where h.reader_id=$1
+      union all
+      select b.title,null,null,l.loan_id,l.due_date,l.renewed,l.due_date
+      from loan l join book b using(book_code) where l.reader_id=$1 and l.return_date is null
+      order by deadline, title limit 20`,
+    [user.reader_id],
   );
-  if (!active.length)
-    return send("Сейчас нет действующих броней и выдач по броням.");
-  for (const h of active.slice(0, 20)) {
-    const held = h.state === "held";
+  const date = today();
+  if (!active.length) return send("Сейчас нет действующих броней и выдач.");
+  for (const h of active) {
+    const held = h.id !== null;
+    const overdue = !held && h.due_date.slice(0, 10) < date;
+    const actions = held
+      ? [{ text: "Отменить бронь", callback_data: "ask:" + h.id }]
+      : overdue || h.renewed
+        ? []
+        : [{ text: "Продлить на 7 дней", callback_data: "renew:" + h.loan_id }];
     await send(
       "«" +
         h.title +
@@ -172,18 +187,10 @@ export async function webhook(header: string | undefined, body: unknown) {
               timeZone: "Europe/Moscow",
             }) +
             " МСК"
-          : "Вернуть до " + format(h.due_date)),
-      [
-        held
-          ? [{ text: "Отменить бронь", callback_data: "ask:" + h.id }]
-          : [
-              {
-                text: "Продлить на 7 дней",
-                callback_data: "renew:" + h.loan_id,
-              },
-            ],
-        ...menu,
-      ],
+          : (overdue ? "Срок истёк " : "Вернуть до ") +
+            format(h.due_date) +
+            (h.renewed ? " · срок уже продлён" : "")),
+      actions.length ? [actions, ...menu] : menu,
     );
   }
 }

@@ -142,6 +142,11 @@ select $1,$2,$3,$4::timestamp,d,case when d<$6::date then 'overdue' else 'active
           ],
         )
       ).rows[0];
+      // A staff member can hand out another copy directly at the desk.
+      await c.query(
+        "delete from waiting where reader_id=$1 and book_code=(select edition from edition_copy where book_code=$2)",
+        [r, b],
+      );
       if (reservationId) {
         await c.query(
           "update reservation set state='issued',loan_id=$1 where id=$2",

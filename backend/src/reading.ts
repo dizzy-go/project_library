@@ -221,9 +221,15 @@ export async function renew(actor: number, reader: string, id: number) {
 export async function staffHistory() {
   const { rows } =
     await pool.query(`select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,h.requested_due_date,l.due_date,l.return_date,
- case when l.return_date is not null then 'returned' when h.state='cancelled' then 'cancelled' else 'expired' end state
+ case when l.return_date is not null then 'returned' when h.state='cancelled' then 'cancelled' else 'expired' end state,
+ case when l.return_date is not null then coalesce(a.at,l.return_date at time zone 'Europe/Moscow')
+      when h.state='cancelled' then a.at else h.expires_at end closed_at
  from reservation h join book b using(book_code) join reader r using(reader_id) left join loan l on l.loan_id=h.loan_id
+ left join (select object,max(at) at from audit
+            where action in ('cancel','return') and result='ok' group by object) a
+ on a.object=case when h.state='cancelled' then 'reservation/'||h.id
+                 when l.return_date is not null then 'loan/'||l.loan_id end
  where h.state in ('cancelled','expired') or (h.state='held' and h.expires_at<=now()) or l.return_date is not null
- order by h.id desc limit 200`);
+ order by closed_at desc nulls last,h.id desc limit 200`);
   return { items: rows };
 }
