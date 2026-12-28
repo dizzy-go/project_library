@@ -281,6 +281,13 @@ await isolated(async () => {
       const start = "/start " + new URL(binding.url).searchParams.get("start");
       const msg = (text, id = 345) =>
         webhook(key, { message: { chat: { id, type: "private" }, text } });
+      await msg("/search автор ТЕСТ", 346);
+      assert.match(messages.at(-1), /Найдено книг — 1.*В наличии/s);
+      assert.ok(buttons.some((b) => b.url?.endsWith("/books/i")));
+      await msg("несуществующая", 346);
+      assert.match(messages.at(-1), /не нашлось/);
+      await msg("/waiting", 346);
+      assert.match(messages.at(-1), /Подключить/);
       await msg(start);
       assert((await call("reader/library", owner)).reading.linked);
       await msg(start, 346);
@@ -300,6 +307,25 @@ await isolated(async () => {
         },
       });
       assert.match(messages.at(-1), /отменена/);
+      await pool.query(`insert into book(book_code,title,author,year,udk)
+        select 'p'||i,'Повесть '||i,'А',2000,'82' from generate_series(1,6) i`);
+      await pool.query(
+        "insert into waiting(reader_id,book_code) select $1,'p'||i from generate_series(1,6) i order by i",
+        [pair[idx].reader_id],
+      );
+      await msg("/waiting");
+      assert.ok(buttons.some((b) => b.callback_data === "waiting:5"));
+      await webhook(key, {
+        callback_query: {
+          id: "next",
+          data: "waiting:5",
+          message: { chat: { id: 345, type: "private" } },
+        },
+      });
+      assert.match(messages.at(-1), /6\. «Повесть 6»/);
+      assert.ok(buttons.some((b) => b.callback_data === "waiting:0"));
+      await pool.query("delete from waiting where book_code like 'p%'");
+      await pool.query("delete from book where book_code like 'p%'");
       // A regular desk checkout bypasses reservations. Resolve the wait for
       // any copy of this edition and offer renewal once, just as on the site.
       await pool.query(
@@ -611,6 +637,33 @@ await isolated(async () => {
       (await reservationLoans(true)).items.length,
       local.items.length,
     );
+    await call("staff/history", owner, { q: "Анна" }, 403);
+    await call("staff/history", staff, { page: 0 }, 422);
+    await call("staff/history", staff, { q: "a".repeat(181) }, 422);
+    await pool.query(`insert into reservation(reader_id,book_code,created_at,expires_at,state)
+      select 'a','j','2021-01-01'::timestamptz, '2021-02-01'::timestamptz + i*interval '1 minute','expired'
+      from generate_series(1,205) i`);
+    const query = "01.02.2021  ИСТЕКЛА Анна автор";
+    const archivePage = await call("staff/history", staff, { q: query });
+    assert.equal(archivePage.items.length, 200);
+    assert.equal(archivePage.has_more, true);
+    const older = await call("staff/history", staff, { q: query, page: 2 });
+    assert.equal(older.items.length, 5);
+    assert.equal(older.has_more, false);
+    assert.equal(
+      new Set([...archivePage.items, ...older.items].map((r) => r.id)).size,
+      205,
+    );
+    assert.equal(
+      (await call("staff/history", staff, { q: "01.02.2021 03:01" })).items
+        .length,
+      1,
+    );
+    assert.equal(
+      (await call("staff/history", staff, { q: "%" })).items.length,
+      0,
+    );
+    console.log("OK: archive permissions, 205 records, dates and paging");
     const revocable = (await call("reader/ticket", account.token, {})).code;
     const goodbye = await fetch(url + "auth/logout", {
       method: "POST",

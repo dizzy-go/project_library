@@ -1,7 +1,7 @@
 import { activeQueue, waitingForReturn } from "./queue.js";
 import { randomBytes } from "node:crypto";
 import { pool, check, today, Problem, tx } from "./db.js";
-import { cancel } from "./reservations.js";
+import { cancel, catalogue } from "./reservations.js";
 import { renew } from "./reading.js";
 import { z } from "zod";
 
@@ -64,7 +64,10 @@ const menu = [
     { text: "Брони и выдачи", callback_data: "list" },
     { text: "Лист ожидания", callback_data: "waiting" },
   ],
-  [{ text: "Открыть каталог", url: site + "catalog" }],
+  [
+    { text: "Найти книгу", callback_data: "search" },
+    { text: "Открыть каталог", url: site + "catalog" },
+  ],
 ];
 const chat = z.object({
   id: z.number().int().positive(),
@@ -121,6 +124,65 @@ export async function webhook(header: string | undefined, body: unknown) {
       "Билет подключён. Здесь появятся уведомления о бронях и сроках возврата. Отключить их можно командой /stop.",
     );
   }
+  if (cmd === "/help")
+    return send(
+      "Напишите название или автора, например «Пушкин». Можно искать по коду из каталога.\n/list — брони и выдачи\n/waiting — очередь\n/stop — отключить уведомления",
+    );
+  const search = !q && (cmd.startsWith("/search ") || !cmd.startsWith("/"));
+  if (cmd === "search" || cmd === "/search" || search) {
+    const query = search ? cmd.replace(/^\/search +/, "").trim() : "";
+    if (query.length < 2 || query.length > 120)
+      return send(
+        "Введите от 2 до 120 символов, например «Капитанская дочка» или /search Пушкин.",
+      );
+    const normalize = (s: string) => s.toLowerCase().replaceAll("ё", "е");
+    const words = normalize(query).split(/\s+/);
+    const { items } = await catalogue();
+    const matches = items
+      .filter((b) => {
+        const text = normalize([b.title, b.author, b.udk, b.id].join(" "));
+        return words.every((w) => text.includes(w));
+      })
+      .sort(
+        (a, b) =>
+          Number(!!b.available.length) - Number(!!a.available.length) ||
+          a.title.localeCompare(b.title, "ru"),
+      );
+    if (!matches.length)
+      return send(
+        "Книг не нашлось. Проверьте написание или укажите только фамилию автора.",
+      );
+    const first = matches.slice(0, 5);
+    const lines = first.map(
+      (b, i) =>
+        i +
+        1 +
+        ". «" +
+        b.title.slice(0, 140) +
+        "» · " +
+        b.author.slice(0, 100) +
+        "\n" +
+        (b.available.length
+          ? "В наличии — " + b.available.length
+          : "Все экземпляры заняты"),
+    );
+    const links = first.map((b, i) => [
+      {
+        text: i + 1 + ". " + b.title.slice(0, 48),
+        url: site + "books/" + encodeURIComponent(b.id),
+      },
+    ]);
+    return send(
+      [
+        "Найдено книг — " + matches.length,
+        ...lines,
+        matches.length > 5
+          ? "Показаны первые пять. Уточните название или автора."
+          : "Откройте книгу для бронирования или записи в очередь.",
+      ].join("\n\n"),
+      [...links, ...menu],
+    );
+  }
   const user = (
     await pool.query(
       `select reader_id,user_id from bot_link join app_user using(reader_id) join reader using(reader_id)
@@ -132,14 +194,18 @@ export async function webhook(header: string | undefined, body: unknown) {
     return send("Откройте кабинет на сайте и нажмите «Подключить Telegram».", [
       [{ text: "Кабинет", url: site + "reservations" }],
     ]);
-  if (cmd === "waiting" || cmd === "/waiting") {
+  const more = q && /^waiting:(\d{1,6})$/.exec(cmd);
+  if (cmd === "waiting" || cmd === "/waiting" || more) {
+    const offset = more ? Number(more[1]) : 0;
     const { rows } = await pool.query(
       `select b.title,w.book_code,(select count(*) from ${activeQueue} x where x.book_code=w.book_code and x.id<=w.id) position,
        exists(select from edition_copy e join book c using(book_code) left join live_hold h using(book_code)
           where e.edition=w.book_code and c.status='available' and h.id is null) available
-       from waiting w join book b using(book_code) where w.reader_id=$1 order by available desc,w.id limit 6`,
-      [user.reader_id],
+       from waiting w join book b using(book_code) where w.reader_id=$1 order by available desc,w.id limit 6 offset $2`,
+      [user.reader_id, offset],
     );
+    if (!rows.length && offset)
+      return send("Очередь изменилась. Откройте лист ожидания заново.");
     if (!rows.length)
       return send(
         "Лист ожидания пуст. Если все экземпляры заняты, откройте книгу в каталоге и встаньте в очередь.",
@@ -147,6 +213,7 @@ export async function webhook(header: string | undefined, body: unknown) {
     const entries = rows.slice(0, 5);
     const lines = entries.map(
       (w, i) =>
+        offset +
         i +
         1 +
         ". «" +
@@ -156,19 +223,30 @@ export async function webhook(header: string | undefined, body: unknown) {
     );
     const links = entries.map((w, i) => [
       {
-        text: i + 1 + ". " + w.title.slice(0, 48),
+        text: offset + i + 1 + ". " + w.title.slice(0, 48),
         url: site + "books/" + encodeURIComponent(w.book_code),
       },
     ]);
+    const pages = [];
+    if (offset)
+      pages.push({
+        text: "← Назад",
+        callback_data: "waiting:" + Math.max(0, offset - 5),
+      });
+    if (rows.length > 5)
+      pages.push({ text: "Далее →", callback_data: "waiting:" + (offset + 5) });
     return send(
       [
         "Лист ожидания",
         ...lines,
-        rows.length > 5
-          ? "Весь список доступен в кабинете."
-          : "Откройте книгу, чтобы проверить наличие.",
+        "Откройте книгу, чтобы проверить наличие.",
       ].join("\n"),
-      [...links, [{ text: "Кабинет", url: site + "reservations" }], ...menu],
+      [
+        ...links,
+        ...(pages.length ? [pages] : []),
+        [{ text: "Кабинет", url: site + "reservations" }],
+        ...menu,
+      ],
     );
   }
   const match = /^(ask|cancel|renew):(\d{1,9})$/.exec(cmd);
@@ -194,6 +272,8 @@ export async function webhook(header: string | undefined, body: unknown) {
       throw e;
     }
   }
+  if (!["list", "/list", "/start"].includes(cmd))
+    return send("Команда не найдена. Список команд — /help.");
   // Issued reservations are already in loan. Reading the two sets in one
   // snapshot avoids both duplicates and missed checkouts during handover.
   const { rows: active } = await pool.query(

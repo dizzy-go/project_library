@@ -154,6 +154,10 @@ api.post("/auth/logout", async (_, res) => {
 api.get("/staff/history", ops, async (_, res) =>
   res.json(await staffHistory()),
 );
+// Keep reader names and ticket numbers out of query strings and access logs.
+api.post("/staff/history", ops, async (req, res) =>
+  res.json(await staffHistory(req.body)),
+);
 api.post("/reader/reading", allow("reserve"), async (req, res) => {
   await change(res.locals.me.reader_id, req.body);
   res.sendStatus(204);

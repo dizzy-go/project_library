@@ -219,9 +219,22 @@ export async function renew(actor: number, reader: string, id: number) {
     return result;
   });
 }
-export async function staffHistory() {
-  const { rows } =
-    await pool.query(`select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,h.requested_due_date,l.due_date,l.return_date,
+export async function staffHistory(input: unknown = {}) {
+  const { q, page } = z
+    .object({
+      q: z.string().trim().max(180).default(""),
+      page: z.number().int().min(1).max(1000000).default(1),
+    })
+    .strict()
+    .parse(input);
+  const words = q
+    .toLowerCase()
+    .replaceAll("ё", "е")
+    .split(/\s+/)
+    .filter(Boolean);
+  const size = 200;
+  const { rows } = await pool.query(
+    `with history as (select h.id,h.book_code,h.reader_id,r.fio,b.title,b.author,h.loan_id,h.expires_at,h.requested_due_date,l.due_date,l.return_date,
  case when l.return_date is not null then 'returned' when h.state='cancelled' then 'cancelled' else 'expired' end state,
  case when l.return_date is not null then coalesce(a.at,l.return_date at time zone 'Europe/Moscow')
       when h.state='cancelled' then a.at else h.expires_at end closed_at
@@ -231,6 +244,17 @@ export async function staffHistory() {
  on a.object=case when h.state='cancelled' then 'reservation/'||h.id
                  when l.return_date is not null then 'loan/'||l.loan_id end
  where h.state in ('cancelled','expired') or (h.state='held' and h.expires_at<=now()) or l.return_date is not null
- order by closed_at desc nulls last,h.id desc limit 200`);
-  return { items: rows };
+ )
+ select * from history h
+ where not exists(
+   select from unnest($1::text[]) word
+   where strpos(translate(lower(concat_ws(' ', '№'||id,reader_id,fio,book_code,title,author,
+     case state when 'expired' then 'Истекла' when 'returned' then 'Возвращена' else 'Отменена' end,
+     to_char(closed_at at time zone 'Europe/Moscow','DD.MM.YYYY HH24:MI'))),
+     'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯё','абвгдеежзийклмнопрстуфхцчшщъыьэюяе'),word)=0
+ )
+ order by closed_at desc nulls last,h.id desc limit $2 offset $3`,
+    [words, size + 1, (page - 1) * size],
+  );
+  return { items: rows.slice(0, size), page, has_more: rows.length > size };
 }

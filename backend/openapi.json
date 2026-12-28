@@ -3242,6 +3242,28 @@
       }
     },
     "/staff/history": {
+      "post": {
+        "summary": "Поиск по всей истории броней для сотрудников",
+        "description": "Слова из q ищутся вместе в любом порядке. Время московское. Ответ содержит items (до 200 записей), page и has_more.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "q": { "type": "string", "maxLength": 180 },
+                  "page": { "type": "integer", "minimum": 1, "maximum": 1000000, "default": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Страница истории по времени завершения" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
       "get": {
         "summary": "Последние 200 завершённых броней для библиотекаря или заведующего",
         "description": "Сортировка от новых операций к старым по времени возврата, отмены или истечения брони. Поле closed_at содержит дату и время завершения в UTC или null для старых отмен без записи в журнале.",
