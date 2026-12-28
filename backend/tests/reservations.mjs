@@ -21,7 +21,7 @@ await isolated(async () => {
       },
       body: JSON.stringify(body),
     });
-    const data = await response.json();
+    const data = response.status === 204 ? {} : await response.json();
     if (status)
       assert.equal(
         response.status,
@@ -147,6 +147,53 @@ await isolated(async () => {
       "OK: favorites, history isolation, weekly ranking, staff scan, expiry and QR issue",
     );
     assert.equal(issue.due_date.slice(0, 10), "2026-12-15");
+    const reading = (token, body, status = 204) =>
+      call("reader/reading", token, body, status);
+    const review = {
+      kind: "review",
+      book_code: "i",
+      stars: 5,
+      body: "Прочитано",
+    };
+    await reading(owner, review, 403);
+    await reading(staff, review, 403);
+    await reading(owner, { kind: "profile", avatar: 3, goal: 15 });
+    await reading(owner, {
+      kind: "shelf",
+      book_code: "i",
+      shelf: "reading",
+      progress: 63,
+    });
+    const profile = (await call("reader/library", owner)).reading;
+    assert.equal(profile.goal, 15);
+    assert.equal(profile.shelves[0].progress, 63);
+    assert.equal(
+      (await call("reader/library", other)).reading.shelves.length,
+      0,
+    );
+    const extension = "reader/loans/" + issue.loan_id + "/renew";
+    await call(extension, other, {}, 404);
+    await call(extension, staff, {}, 403);
+    const wait = { kind: "wait", book_code: "i", join: true };
+    await reading(other, wait, 409);
+    await pool.query("update book set status='on_loan' where book_code='j'");
+    await Promise.all([reading(other, wait), reading(other, wait)]);
+    assert.equal(
+      (await call("reader/library", other)).reading.waiting.length,
+      1,
+    );
+    await call(extension, owner, {}, 409);
+    await reading(other, { ...wait, join: false });
+    await pool.query("update book set status='available' where book_code='j'");
+    const race = await Promise.all(
+      [1, 2].map(() => call(extension, owner, {}, 0)),
+    );
+    assert.deepEqual(race.map((r) => r.http).sort(), [200, 409]);
+    assert.equal(
+      race.find((r) => r.http === 200).due_date.slice(0, 10),
+      "2026-12-22",
+    );
+    await call("staff/history", owner, undefined, 403);
     const snapshot = (await call(sync, staff)).items;
     assert.equal(snapshot.length, 1);
     assert.equal(snapshot[0].external_loan_id, issue.external_loan_id);
@@ -155,11 +202,68 @@ await isolated(async () => {
     await call(path + "/issue", staff, {}, 409);
     assert.equal((await call("reservations", owner)).items[0].state, "issued");
     const back = await call("loans/" + issue.loan_id + "/return", staff, {});
+    await reading(owner, review);
+    assert.equal((await call("reviews/i")).items[0].body, review.body);
+    assert.equal((await call("catalog")).items[0].rating, 5);
+    assert.equal(
+      (await call("staff/history", staff)).items.find(
+        (x) => x.id === pair[idx].id,
+      ).state,
+      "returned",
+    );
+    await reading(owner, { ...review, stars: 0 });
+    assert.equal((await call("reviews/i")).items.length, 0);
+    await call("telegram", owner, {}, 403);
+    await call("reminders", owner, undefined, 403);
+    const { webhook, reminders } = await import("../dist/bot.js");
+    const realFetch = globalThis.fetch;
+    try {
+      const messages = [];
+      globalThis.fetch = async (url, init) => {
+        if (!String(url).startsWith("https://api.telegram.org/"))
+          return realFetch(url, init);
+        const data = JSON.parse(init.body);
+        if (data.text) messages.push(data.text);
+        return Response.json({ ok: true, result: { username: "test_bot" } });
+      };
+      process.env.TELEGRAM_BOT_TOKEN = "test";
+      const key = (process.env.TELEGRAM_WEBHOOK_SECRET = randomUUID());
+      const binding = await call("reader/telegram", owner, { detach: false });
+      const start = "/start " + new URL(binding.url).searchParams.get("start");
+      const msg = (text, id = 345) =>
+        webhook(key, { message: { chat: { id, type: "private" }, text } });
+      await msg(start);
+      assert((await call("reader/library", owner)).reading.linked);
+      await msg(start, 346);
+      assert.match(messages.at(-1), /истекла/);
+      const h = await call("reservations", owner, { book_code: "i" }, 201);
+      await reminders();
+      assert.equal(messages.filter((x) => x.startsWith("Бронь №")).length, 1);
+      await webhook(key, {
+        callback_query: {
+          id: "q",
+          data: "cancel:" + h.id,
+          message: { chat: { id: 345, type: "private" } },
+        },
+      });
+      assert.match(messages.at(-1), /отменена/);
+      await msg("/stop");
+      assert(!(await call("reader/library", owner)).reading.linked);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.TELEGRAM_BOT_TOKEN;
+      delete process.env.TELEGRAM_WEBHOOK_SECRET;
+    }
+    console.log(
+      "OK: reading, concurrent renew, queue, reviews, staff history, Telegram mock",
+    );
     const closed = [{ ...snapshot[0], return_date: back.return_date }];
     assert.deepEqual((await call(sync, staff)).items, closed);
     assert.deepEqual((await call(sync, staff)).items, closed);
     assert.equal(
-      (await call("reservations", owner)).items[0].state,
+      (await call("reservations", owner)).items.find(
+        (x) => x.id === pair[idx].id,
+      ).state,
       "returned",
     );
     const next = await call("reservations", other, { book_code: "i" }, 201);

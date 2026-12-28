@@ -1,4 +1,5 @@
 {
   "framework": "express",
+  "crons": [{"path":"/api/v1/reminders","schedule":"0 7 * * *"}],
   "regions": ["fra1"]
 }

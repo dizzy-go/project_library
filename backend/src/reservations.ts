@@ -4,6 +4,7 @@ import { z } from "zod";
 // No reader identities or loan history in the public catalogue.
 export async function catalogue() {
   const { rows } = await pool.query(`
+ select c.*,coalesce(stats.votes,0) votes,stats.rating from (
  select title,author,year,udk,min(b.book_code) as id,
  count(*)::int as copies, case when count(b.added_at)=count(*) then min(b.added_at) end as added_at,
  coalesce(sum(recent.n),0)::int as weekly_reservations,
@@ -12,7 +13,7 @@ export async function catalogue() {
  left join (select book_code,count(*) n from reservation
             where created_at>=now()-interval '7 days' and state in ('held','issued')
               and (state='issued' or expires_at>now()) group by book_code) recent using(book_code)
- where b.status<>'written_off' group by title,author,year,udk order by min(b.book_code)`);
+ where b.status<>'written_off' group by title,author,year,udk) c left join (select book_code,count(*)::int votes,round(avg(stars),1)::float rating from book_review group by book_code) stats on stats.book_code=c.id order by c.id`);
   return { items: rows };
 }
 export async function reserve(actor: number, reader: string, body: unknown) {
@@ -101,6 +102,7 @@ export async function reserve(actor: number, reader: string, body: unknown) {
       "Выберите дату возврата от сегодняшнего дня до 30 дней вперёд.",
       422,
     );
+    await c.query("delete from waiting where reader_id=$1 and book_code=(select edition from edition_copy where book_code=$2)",[reader,b]);
     await audit(c, actor, "reserve", "reservation/" + row.id);
     return row;
   });

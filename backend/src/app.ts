@@ -1,3 +1,5 @@
+import { reading, reviews, change, renew, staffHistory } from "./reading.js";
+import { webhook, link, reminders } from "./bot.js";
 import {
   library,
   favorite,
@@ -90,6 +92,24 @@ api.use((_, res, next) => {
   next();
 });
 api.get("/catalog", async (_, res) => res.json(await catalogue()));
+api.get("/reviews/:book", async (req, res) =>
+  res.json(await reviews(req.params.book)),
+);
+api.post("/telegram", async (req, res) => {
+  await webhook(req.header("X-Telegram-Bot-Api-Secret-Token"), req.body);
+  res.sendStatus(204);
+});
+api.get("/reminders", async (req, res) => {
+  check(
+    process.env.CRON_SECRET &&
+      req.headers.authorization === "Bearer " + process.env.CRON_SECRET,
+    "FORBIDDEN",
+    "Нет доступа",
+    403,
+  );
+  await reminders();
+  res.sendStatus(204);
+});
 api.post("/auth/register", async (req, res) =>
   res.status(201).json(await register(req.body)),
 );
@@ -124,8 +144,31 @@ api.post("/auth/logout", async (_, res) => {
   await logout(res.locals.id, res.locals.sid);
   res.sendStatus(204);
 });
+api.get("/staff/history", ops, async (_, res) =>
+  res.json(await staffHistory()),
+);
+api.post("/reader/reading", allow("reserve"), async (req, res) => {
+  await change(res.locals.me.reader_id, req.body);
+  res.sendStatus(204);
+});
+api.post("/reader/telegram", allow("reserve"), async (req, res) => {
+  const { detach } = z.object({ detach: z.boolean() }).strict().parse(req.body);
+  res.json(await link(res.locals.me.reader_id, detach));
+});
+api.post("/reader/loans/:id/renew", allow("reserve"), async (req, res) => {
+  res.json(
+    await renew(
+      res.locals.id,
+      res.locals.me.reader_id,
+      id.parse(req.params.id),
+    ),
+  );
+});
 api.get("/reader/library", allow("reserve"), async (_, res) =>
-  res.json(await library(res.locals.me.reader_id)),
+  res.json({
+    ...(await library(res.locals.me.reader_id)),
+    reading: await reading(res.locals.me.reader_id),
+  }),
 );
 api.post("/reader/favorites", allow("reserve"), async (req, res) =>
   res.json(await favorite(res.locals.me.reader_id, req.body)),
@@ -137,11 +180,15 @@ api.post("/staff/scan", ops, async (req, res) => {
   const { ticket } = z.object({ ticket: ticketCode }).strict().parse(req.body);
   res.json(await ticketOwner(ticket));
 });
-api.post("/reservations", allow("reserve"), async (req, res) =>
-  res
-    .status(201)
-    .json(await reserve(res.locals.id, res.locals.me.reader_id, req.body)),
-);
+api.post("/reservations", allow("reserve"), async (req, res) => {
+  const result = await reserve(
+    res.locals.id,
+    res.locals.me.reader_id,
+    req.body,
+  );
+  await reminders().catch(() => console.warn("Ошибка уведомлений"));
+  res.status(201).json(result);
+});
 api.get("/reservations", async (_, res) => {
   const me = res.locals.me;
   check(
@@ -160,9 +207,13 @@ api.post("/reservations/:id/cancel", async (req, res) => {
     "Нет доступа",
     403,
   );
-  res.json(
-    await cancel(me.user_id, me.reader_id ?? null, id.parse(req.params.id)),
+  const result = await cancel(
+    me.user_id,
+    me.reader_id ?? null,
+    id.parse(req.params.id),
   );
+  await reminders().catch(() => console.warn("Ошибка уведомлений"));
+  res.json(result);
 });
 api.use(allow("read"));
 api.get("/sync/reservation-loans", ops, async (_, res) => {
@@ -217,7 +268,13 @@ api.post("/loans", ops, async (req, res) =>
 );
 api.post("/loans/:id/return", ops, async (req, res) => {
   await refresh();
-  res.json(await operate(res.locals.id, req.body, id.parse(req.params.id)));
+  const result = await operate(
+    res.locals.id,
+    req.body,
+    id.parse(req.params.id),
+  );
+  await reminders().catch(() => console.warn("Ошибка уведомлений"));
+  res.json(result);
 });
 for (const key of ["overdue", "kpi"])
   api.get(
