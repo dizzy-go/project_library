@@ -2,6 +2,8 @@
 
 [Vercel](https://bibliouchet-api.vercel.app/site/) и [GitHub Pages](https://dizzy-go.github.io/project_library/) работают с общим API на Vercel. Брони и данные читателя доступны на обеих площадках. Войти нужно отдельно на каждом сайте.
 
+[Размеры, ISBN, фотографии сторон и список неподтверждённых макетов для 48 книг](EDITIONS.md)
+
 ## Локальный запуск
 
 Из корня репозитория в PowerShell 7 при запущенном Docker Desktop выполните `./backend/portal.ps1 -Build`. Откройте [локальную библиотеку](http://127.0.0.1:3000/site/). Эта версия использует базу Docker. [Инструкция и тесты](../docs/portal.md).

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
@@ -18,6 +19,36 @@ const books = ["Шинель", "Ревизор", "Мёртвые души"].map(
   weekly_reservations: 0,
   added_at: null,
 }));
+const bindings = JSON.parse(
+  await readFile(new URL("../bindings.json", import.meta.url), "utf8"),
+);
+const editions = await readFile(
+  new URL("../editions.ts", import.meta.url),
+  "utf8",
+);
+const catalogue = [...editions.matchAll(/isbn: "([\d-]+)"/g)].map((m) => m[1]);
+assert.deepEqual(Object.keys(bindings).sort(), catalogue.sort());
+for (const [isbn, binding] of Object.entries(bindings)) {
+  assert(
+    binding.width > 0 && binding.height > binding.width && binding.pages > 0,
+    isbn,
+  );
+  assert(
+    binding.depth === null ||
+      (binding.depth > 0 && binding.depth < binding.width),
+    isbn,
+  );
+  if (binding.back)
+    assert.match(
+      binding.back,
+      /^https:\/\/cdn\.(ast|eksmo)\.ru\/v2\/\w+\/COVER\/cover4__w410\.jpg$/,
+    );
+  if (binding.spine)
+    assert.equal(
+      binding.spine,
+      binding.back.replace("cover4__w410", "spine__h600"),
+    );
+}
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage({
@@ -92,6 +123,17 @@ try {
   await el(".shelf-feature").click();
   await el(".turntable").waitFor();
   assert.equal(catalog, 1);
+  assert.match(await el(".binding-caption").innerText(), /112 × 165 × 4 мм/);
+  assert.equal(await page.locator(".publisher-print").count(), 2);
+  assert.equal(await page.locator(".publisher-print:visible").count(), 0);
+  assert.equal(
+    await el(".turntable").evaluate((el) => getComputedStyle(el).touchAction),
+    "pan-y pinch-zoom",
+  );
+  await el(".turntable").press("+");
+  await el(".turntable").press("+");
+  assert(await el('[aria-label="Увеличить"]').isDisabled());
+  await el(".turntable").press("Home");
   await el(".turntable").press("End");
   assert.match(await el(".model-status").textContent(), /Оборот/);
   await el('[aria-label="Показать обложку"]').tap();

@@ -1,0 +1,417 @@
+{
+  "978-5-389-25405-3": {
+    "width": 125,
+    "height": 200,
+    "pages": 384,
+    "depth": 21.0,
+    "hard": true,
+    "edge": "#756049"
+  },
+  "978-5-389-24527-3": {
+    "width": 195,
+    "height": 255,
+    "pages": 344,
+    "depth": 33.0,
+    "hard": true,
+    "edge": "#1e6380"
+  },
+  "978-5-04-092307-6": {
+    "width": 115,
+    "height": 180,
+    "pages": 224,
+    "depth": 14.0,
+    "hard": false,
+    "edge": "#f4dfa9",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000000897545/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000000897545/COVER/spine__h600.jpg"
+  },
+  "978-5-389-04731-0": {
+    "width": 126,
+    "height": 200,
+    "pages": 352,
+    "depth": 31.0,
+    "hard": true,
+    "edge": "#2d3629"
+  },
+  "978-5-389-02530-1": {
+    "width": 115,
+    "height": 180,
+    "pages": 320,
+    "depth": 14.0,
+    "hard": false,
+    "edge": "#b78c4c"
+  },
+  "978-5-699-94168-1": {
+    "width": 112,
+    "height": 165,
+    "pages": 64,
+    "depth": 4.0,
+    "hard": false,
+    "edge": "#a47d44",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000000839991/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000000839991/COVER/spine__h600.jpg"
+  },
+  "978-5-389-03075-6": {
+    "width": 115,
+    "height": 180,
+    "pages": 320,
+    "depth": 14.0,
+    "hard": false,
+    "edge": "#a3946f"
+  },
+  "978-5-389-18900-3": {
+    "width": 125,
+    "height": 200,
+    "pages": 416,
+    "depth": null,
+    "hard": true,
+    "edge": "#1f2346"
+  },
+  "978-5-04-116633-5": {
+    "width": 125,
+    "height": 200,
+    "pages": 448,
+    "depth": 22.0,
+    "hard": true,
+    "edge": "#2e3947",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001120944/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001120944/COVER/spine__h600.jpg"
+  },
+  "978-5-389-02683-4": {
+    "width": 115,
+    "height": 180,
+    "pages": 288,
+    "depth": null,
+    "hard": false,
+    "edge": "#b69562"
+  },
+  "978-5-389-11506-4": {
+    "width": 140,
+    "height": 210,
+    "pages": 112,
+    "depth": 10.0,
+    "hard": true,
+    "edge": "#c89832"
+  },
+  "978-5-04-211429-8": {
+    "width": 125,
+    "height": 200,
+    "pages": 288,
+    "depth": 24.0,
+    "hard": true,
+    "edge": "#2d3847",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001416216/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001416216/COVER/spine__h600.jpg"
+  },
+  "978-5-389-03140-1": {
+    "width": 115,
+    "height": 180,
+    "pages": 288,
+    "depth": null,
+    "hard": false,
+    "edge": "#947940"
+  },
+  "978-5-389-02279-9": {
+    "width": 115,
+    "height": 180,
+    "pages": 672,
+    "depth": 27.0,
+    "hard": false,
+    "edge": "#717779"
+  },
+  "978-5-389-10472-3": {
+    "width": 115,
+    "height": 180,
+    "pages": 640,
+    "depth": 26.0,
+    "hard": false,
+    "edge": "#7e685e"
+  },
+  "978-5-389-15519-0": {
+    "width": 140,
+    "height": 210,
+    "pages": 832,
+    "depth": 38.0,
+    "hard": true,
+    "edge": "#555a38"
+  },
+  "978-5-389-09710-0": {
+    "width": 115,
+    "height": 180,
+    "pages": 384,
+    "depth": 17.0,
+    "hard": false,
+    "edge": "#8f8482"
+  },
+  "978-5-04-242750-3": {
+    "width": 138,
+    "height": 212,
+    "pages": 1408,
+    "depth": 62.0,
+    "hard": true,
+    "edge": "#2e3846",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001491800/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001491800/COVER/spine__h600.jpg"
+  },
+  "978-5-389-19086-3": {
+    "width": 140,
+    "height": 210,
+    "pages": 832,
+    "depth": 39.0,
+    "hard": true,
+    "edge": "#535853"
+  },
+  "978-5-389-23031-6": {
+    "width": 140,
+    "height": 210,
+    "pages": 640,
+    "depth": 34.0,
+    "hard": true,
+    "edge": "#c59463"
+  },
+  "978-5-17-193646-4": {
+    "width": 135,
+    "height": 208,
+    "pages": 192,
+    "depth": 18.38,
+    "hard": true,
+    "edge": "#1fa431",
+    "back": "https://cdn.ast.ru/v2/ASE000000000904792/COVER/cover4__w410.jpg"
+  },
+  "978-5-389-04919-2": {
+    "width": 126,
+    "height": 200,
+    "pages": 320,
+    "depth": null,
+    "hard": true,
+    "edge": "#252746"
+  },
+  "978-5-04-204212-6": {
+    "width": 125,
+    "height": 200,
+    "pages": 288,
+    "depth": 17.0,
+    "hard": false,
+    "edge": "#aeb393",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001397002/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001397002/COVER/spine__h600.jpg"
+  },
+  "978-5-389-04733-4": {
+    "width": 125,
+    "height": 200,
+    "pages": 416,
+    "depth": null,
+    "hard": true,
+    "edge": "#2d3528"
+  },
+  "978-5-699-91861-4": {
+    "width": 125,
+    "height": 200,
+    "pages": 256,
+    "depth": 16.0,
+    "hard": true,
+    "edge": "#df1f38",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000000827502/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000000827502/COVER/spine__h600.jpg"
+  },
+  "978-5-389-23268-6": {
+    "width": 125,
+    "height": 200,
+    "pages": 416,
+    "depth": null,
+    "hard": true,
+    "edge": "#441f1a"
+  },
+  "978-5-389-20451-5": {
+    "width": 115,
+    "height": 180,
+    "pages": 624,
+    "depth": 26.0,
+    "hard": false,
+    "edge": "#0a090c"
+  },
+  "978-5-17-139544-5": {
+    "width": 135,
+    "height": 205,
+    "pages": 384,
+    "depth": 24.17,
+    "hard": true,
+    "edge": "#6a594c",
+    "back": "https://cdn.ast.ru/v2/ASE000000000860531/COVER/cover4__w410.jpg"
+  },
+  "978-5-04-189720-8": {
+    "width": 125,
+    "height": 200,
+    "pages": 256,
+    "depth": 16.0,
+    "hard": true,
+    "edge": "#2b3846",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001349881/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001349881/COVER/spine__h600.jpg"
+  },
+  "978-5-699-91417-3": {
+    "width": 125,
+    "height": 200,
+    "pages": 624,
+    "depth": 39.0,
+    "hard": true,
+    "edge": "#745264",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000000825884/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000000825884/COVER/spine__h600.jpg"
+  },
+  "978-5-389-19632-2": {
+    "width": 140,
+    "height": 210,
+    "pages": 112,
+    "depth": 10.0,
+    "hard": true,
+    "edge": "#d3b600"
+  },
+  "978-5-04-189735-2": {
+    "width": 125,
+    "height": 200,
+    "pages": 480,
+    "depth": 25.0,
+    "hard": true,
+    "edge": "#26313d",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001349900/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001349900/COVER/spine__h600.jpg"
+  },
+  "978-5-389-17297-5": {
+    "width": 125,
+    "height": 200,
+    "pages": 400,
+    "depth": 29.0,
+    "hard": true,
+    "edge": "#441f1a"
+  },
+  "978-5-04-193591-7": {
+    "width": 125,
+    "height": 200,
+    "pages": 384,
+    "depth": 28.0,
+    "hard": true,
+    "edge": "#d8dde0",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001364297/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001364297/COVER/spine__h600.jpg"
+  },
+  "978-5-17-111085-7": {
+    "width": 115,
+    "height": 180,
+    "pages": 448,
+    "depth": 35.0,
+    "hard": false,
+    "edge": "#fdeca7",
+    "back": "https://cdn.ast.ru/v2/ASE000000000839215/COVER/cover4__w410.jpg"
+  },
+  "978-5-04-201327-0": {
+    "width": 125,
+    "height": 200,
+    "pages": 448,
+    "depth": 22.0,
+    "hard": true,
+    "edge": "#03626d",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001389850/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001389850/COVER/spine__h600.jpg"
+  },
+  "978-5-04-211425-0": {
+    "width": 125,
+    "height": 200,
+    "pages": 384,
+    "depth": 30.0,
+    "hard": true,
+    "edge": "#373e48",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000001416211/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000001416211/COVER/spine__h600.jpg"
+  },
+  "978-5-389-17142-8": {
+    "width": 165,
+    "height": 233,
+    "pages": 480,
+    "depth": null,
+    "hard": true,
+    "edge": "#000000"
+  },
+  "978-5-389-16430-7": {
+    "width": 140,
+    "height": 210,
+    "pages": 992,
+    "depth": 48.0,
+    "hard": true,
+    "edge": "#a48d60"
+  },
+  "978-5-389-28122-6": {
+    "width": 115,
+    "height": 180,
+    "pages": 352,
+    "depth": null,
+    "hard": false,
+    "edge": "#8e8179"
+  },
+  "978-5-389-03077-0": {
+    "width": 115,
+    "height": 180,
+    "pages": 256,
+    "depth": null,
+    "hard": false,
+    "edge": "#89806a"
+  },
+  "978-5-04-099804-3": {
+    "width": 125,
+    "height": 200,
+    "pages": 320,
+    "depth": 18.0,
+    "hard": true,
+    "edge": "#716780",
+    "back": "https://cdn.eksmo.ru/v2/ITD000000000944826/COVER/cover4__w410.jpg",
+    "spine": "https://cdn.eksmo.ru/v2/ITD000000000944826/COVER/spine__h600.jpg"
+  },
+  "978-5-389-02452-6": {
+    "width": 115,
+    "height": 180,
+    "pages": 352,
+    "depth": 12.0,
+    "hard": false,
+    "edge": "#c2bcba"
+  },
+  "978-5-389-16761-2": {
+    "width": 125,
+    "height": 200,
+    "pages": 416,
+    "depth": 34.0,
+    "hard": true,
+    "edge": "#253323"
+  },
+  "978-5-17-068395-6": {
+    "width": 135,
+    "height": 208,
+    "pages": 928,
+    "depth": 42.0,
+    "hard": true,
+    "edge": "#ddd2c2"
+  },
+  "978-5-389-23775-9": {
+    "width": 197,
+    "height": 255,
+    "pages": 64,
+    "depth": 10.0,
+    "hard": true,
+    "edge": "#0e7c74"
+  },
+  "978-5-389-10950-6": {
+    "width": 125,
+    "height": 200,
+    "pages": 352,
+    "depth": null,
+    "hard": true,
+    "edge": "#402420"
+  },
+  "978-5-389-10479-2": {
+    "width": 115,
+    "height": 180,
+    "pages": 288,
+    "depth": 19.0,
+    "hard": false,
+    "edge": "#807042"
+  }
+}

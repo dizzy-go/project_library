@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,10 +9,55 @@ import {
 } from "lucide-react";
 import { Cover } from "./Cover";
 import type { Book } from "./reader";
+import { picturedEdition } from "./editions";
+import bindings from "./bindings.json";
 import "./volume.css";
+
+type Binding = {
+  width: number;
+  height: number;
+  depth: number | null;
+  pages: number;
+  edge: string;
+  hard: boolean;
+  back?: string;
+  spine?: string;
+};
+const byIsbn: Record<string, Binding> = bindings;
+function geometry(b: Binding): CSSProperties {
+  const depth = b.depth ?? b.pages * 0.045 + (b.hard ? 4 : 1);
+  // One scale for all three axes. Depth estimates are never shown as measurements.
+  return {
+    "--ratio": b.width / b.height,
+    "--thickness": depth / b.height,
+    "--cloth": b.edge,
+    "--board": b.hard ? "1.5px" : "0.5px",
+    "--sheet": ((depth / b.pages) * 2).toFixed(3),
+  } as CSSProperties;
+}
+
+function Print({ src }: { src?: string }) {
+  const [ready, show] = useState(false);
+  if (!src) return null;
+  return (
+    <img
+      className="publisher-print"
+      src={src}
+      alt=""
+      draggable={false}
+      decoding="async"
+      referrerPolicy="no-referrer"
+      data-ready={ready}
+      onLoad={() => show(true)}
+      onError={() => show(false)}
+    />
+  );
+}
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
 export default function BookModel({ book }: { book: Book }) {
+  const isbn = picturedEdition(book)?.isbn;
+  const binding = isbn ? byIsbn[isbn] : undefined;
   const initial = matchMedia("(prefers-reduced-motion: reduce)").matches
     ? { yaw: 0, tilt: 0, zoom: 1 }
     : { yaw: 23, tilt: -6, zoom: 1 };
@@ -26,8 +71,16 @@ export default function BookModel({ book }: { book: Book }) {
   }>();
   const [moving, move] = useState(false);
   const turn = (amount: number) => set((p) => ({ ...p, yaw: p.yaw + amount }));
+  const step = (direction: 1 | -1) => {
+    const n =
+      direction > 0 ? Math.floor(pose.yaw / 45) : Math.ceil(pose.yaw / 45);
+    set({ ...pose, yaw: (n + direction) * 45 });
+  };
   const zoom = (amount: number) =>
-    set((p) => ({ ...p, zoom: clamp(p.zoom + amount, 0.7, 1.3) }));
+    set((p) => ({
+      ...p,
+      zoom: clamp(Math.round((p.zoom + amount) * 100) / 100, 0.7, 1.3),
+    }));
   function drag(e: PointerEvent<HTMLDivElement>) {
     const down = start.current;
     if (!down || down.id !== e.pointerId) return;
@@ -50,8 +103,8 @@ export default function BookModel({ book }: { book: Book }) {
   }
   const reset = () => face(initial.yaw, initial.tilt, initial.zoom);
   const actions = [
-    ["Повернуть влево", ChevronLeft, () => turn(-45)],
-    ["Повернуть вправо", ChevronRight, () => turn(45)],
+    ["Повернуть влево", ChevronLeft, () => step(-1)],
+    ["Повернуть вправо", ChevronRight, () => step(1)],
     ["Уменьшить", Minus, () => zoom(-0.15)],
     ["Увеличить", Plus, () => zoom(0.15)],
     [
@@ -73,14 +126,26 @@ export default function BookModel({ book }: { book: Book }) {
         className="turntable"
         role="group"
         tabIndex={0}
-        aria-label="Вращайте книгу стрелками или перетаскиванием. Плюс и минус меняют масштаб. Home возвращает исходный вид, End показывает оборот."
+        aria-label="Вращайте книгу стрелками или перетаскиванием. Плюс, минус и двойное нажатие меняют масштаб. Home возвращает исходный вид, End показывает оборот."
         onKeyDown={(e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
           switch (e.key) {
             case "ArrowRight":
               turn(15);
               break;
             case "ArrowLeft":
               turn(-15);
+              break;
+            case "ArrowUp":
+            case "ArrowDown":
+              set({
+                ...pose,
+                tilt: clamp(
+                  pose.tilt + (e.key === "ArrowUp" ? 8 : -8),
+                  -38,
+                  38,
+                ),
+              });
               break;
             case "+":
             case "=":
@@ -100,6 +165,7 @@ export default function BookModel({ book }: { book: Book }) {
           }
           e.preventDefault();
         }}
+        onDoubleClick={() => set((p) => ({ ...p, zoom: p.zoom > 1 ? 1 : 1.3 }))}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -121,6 +187,7 @@ export default function BookModel({ book }: { book: Book }) {
           aria-hidden="true"
           data-moving={moving}
           style={{
+            ...(binding && geometry(binding)),
             transform:
               "scale(" +
               pose.zoom +
@@ -141,19 +208,18 @@ export default function BookModel({ book }: { book: Book }) {
             <Cover book={book} />
           </div>
           <div className="backboard">
-            <strong>{book.title}</strong>
-            <span>{book.author}</span>
-            <small>
-              {book.year} г.
-              <br />
-              УДК {book.udk}
-              <br />
-              {book.id}
-            </small>
+            <div className="back-print">
+              <small>Макет оборота</small>
+              <strong>{book.title}</strong>
+              <span>{book.author}</span>
+              <small>{isbn ? "ISBN " + isbn : book.id}</small>
+            </div>
+            <Print src={binding?.back} />
           </div>
           <div className="binding-spine">
             <span>{book.title}</span>
             <small>{book.author}</small>
+            <Print src={binding?.spine} />
           </div>
           <div className="leaf-edge" />
           <div className="leaf-top" />
@@ -177,7 +243,7 @@ export default function BookModel({ book }: { book: Book }) {
         {actions.map(([label, Icon, fn]) => (
           <button
             type="button"
-            key={label}
+            key={Icon.displayName ?? label}
             title={label}
             aria-label={label}
             disabled={
@@ -190,6 +256,18 @@ export default function BookModel({ book }: { book: Book }) {
           </button>
         ))}
       </div>
+      {binding && (
+        <div className="binding-caption">
+          {binding.hard ? "Твёрдый переплёт" : "Мягкая обложка"} ·{" "}
+          {binding.pages} стр.
+          <br />
+          {binding.width} × {binding.height}
+          {binding.depth
+            ? " × " + binding.depth.toLocaleString("ru-RU")
+            : ""}{" "}
+          мм
+        </div>
+      )}
     </section>
   );
 }
