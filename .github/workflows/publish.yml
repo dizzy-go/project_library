@@ -1,0 +1,85 @@
+name: Проверка и публикация БиблиоУчёта
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bibliouchet-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Обе сборки сайта и контракты API
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix backend
+          npm run build --prefix frontend
+          npm run build:pages --prefix frontend
+          cp backend/openapi.json backend/public/
+      - name: Регрессии и параллельные операции на временных базах
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:local_ci_only@localhost:5432/postgres
+        run: |
+          npm test
+          node tests/reservations.mjs
+      - name: Публикация API и сайта на Vercel
+        working-directory: backend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::Для автоматического деплоя Vercel добавьте секрет проекта VERCEL_TOKEN"
+            exit 0
+          fi
+          test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID" || exit 1
+          npx --yes vercel@69.10.0 deploy --prod --yes --token "$VERCEL_TOKEN"
+          curl --retry 3 -fsS https://bibliouchet-api.vercel.app/health
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+      - name: Публикация GitHub Pages
+        uses: actions/deploy-pages@v4
+      - name: Проверка версии сайта
+        run: |
+          asset=$(grep -oE 'index-[a-zA-Z0-9_-]+\.js' frontend/dist/index.html | head -1)
+          test -n "$asset"
+          for i in {1..20}; do
+            if curl -fsS "https://dizzy-go.github.io/project_library/?build=$GITHUB_SHA" | grep -Fq "$asset"; then exit 0; fi
+            sleep 6
+          done
+          exit 1

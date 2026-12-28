@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "БиблиоУчёт",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "servers": [
     {
@@ -20,6 +20,15 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "telegram": {
+        "type": "apiKey",
+        "name": "X-Telegram-Bot-Api-Secret-Token",
+        "in": "header"
+      },
+      "cron": {
+        "type": "http",
+        "scheme": "bearer"
       }
     },
     "responses": {
@@ -3135,6 +3144,158 @@
             }
           }
         }
+      }
+    },
+    "/reviews/{book}": {
+      "get": {
+        "summary": "Последние 50 отзывов без данных читателя",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "name": "book",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          }
+        ]
+      }
+    },
+    "/reader/reading": {
+      "post": {
+        "summary": "Профиль, коллекция, отзыв или очередь. Допустимые операции описаны в docs/portal.md.",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reader/telegram": {
+      "post": {
+        "summary": "Создать ссылку на 10 минут или отключить Telegram",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reader/loans/{id}/renew": {
+      "post": {
+        "summary": "Однократное продление собственной выдачи на семь дней",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "path"
+          }
+        ]
+      }
+    },
+    "/staff/history": {
+      "get": {
+        "summary": "Последние 200 завершённых броней для библиотекаря или заведующего",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/telegram": {
+      "post": {
+        "summary": "Входящие события Telegram для личных чатов",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "telegram": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reminders": {
+      "get": {
+        "summary": "Задание рассылки с CRON_SECRET",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "cron": []
+          }
+        ]
       }
     }
   }
