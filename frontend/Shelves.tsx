@@ -60,11 +60,17 @@ export function Spines({
         >
           <Cover key={b.id} book={b} />
         </a>
-        <div className="spines" ref={row}>
+        <div
+          className="spines"
+          ref={row}
+          role="toolbar"
+          aria-label="Выбор книги стрелками влево и вправо"
+        >
           {books.map((x, i) => (
             <button
               type="button"
               key={x.id}
+              tabIndex={x.id === b.id ? 0 : -1}
               aria-pressed={x.id === b.id}
               aria-label={x.title + " — " + x.author}
               title={x.title}
@@ -74,15 +80,23 @@ export function Spines({
               }}
               onClick={() => pick(x.id)}
               onPointerEnter={(e) => {
-                if (e.pointerType === "mouse") pick(x.id);
+                if (
+                  e.pointerType === "mouse" &&
+                  !row.current?.matches(":focus-within")
+                )
+                  pick(x.id);
               }}
               onFocus={() => pick(x.id)}
               onKeyDown={(e) => {
-                if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  const n = i + (e.key === "ArrowRight" ? 1 : -1);
-                  (row.current?.children[n] as HTMLElement)?.focus();
-                }
+                const targets: Record<string, number> = {
+                  ArrowLeft: Math.max(0, i - 1),
+                  ArrowRight: Math.min(books.length - 1, i + 1),
+                  Home: 0,
+                  End: books.length - 1,
+                };
+                if (!Object.hasOwn(targets, e.key)) return;
+                e.preventDefault();
+                (row.current?.children[targets[e.key]] as HTMLElement)?.focus();
               }}
             >
               <span>{x.title}</span>
@@ -170,7 +184,11 @@ export function Reviews({ reader, book }: Props) {
   useEffect(() => {
     let stale = false;
     error(false);
-    request<{ items: Comment[] }>("reviews/" + encodeURIComponent(book.id))
+    request<{ items: Comment[] }>(
+      "reviews/" + encodeURIComponent(book.id),
+      undefined,
+      null,
+    )
       .then((d) => {
         if (!stale) set(d.items);
       })

@@ -167,21 +167,28 @@
   top: calc(100% - var(--half));
   transform: rotateX(-90deg);
 }
+.model-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .model-tools {
   display: flex;
   justify-content: center;
   gap: 4px;
 }
 .model-tools button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   min-height: 40px;
   color: var(--blue);
   border: 1px solid var(--line);
   background: var(--paper);
   padding: 0;
 }
-.model-tools button:hover {
+.model-tools button:enabled:hover {
   border-color: currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {

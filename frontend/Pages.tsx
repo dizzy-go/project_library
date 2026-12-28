@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
 import { Spines, BookActions, Reviews } from "./Shelves";
-const Model = lazy(() => import("./BookModel"));
 import { bookList, genre, recommend, today } from "./books";
 import { Search, Sun, Heart } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -18,6 +17,18 @@ import { Cover } from "./Cover";
 import { Favorite, ReserveButton } from "./Catalog";
 import { synopsis } from "./notes";
 import { bookUrl, catalog, type Book, type Reader } from "./reader";
+
+function StaticCover({ book }: { book: Book }) {
+  return (
+    <div className="display-cover">
+      <Cover book={book} />
+    </div>
+  );
+}
+// A missing chunk after a deployment should never prevent a reservation.
+const Model = lazy(() =>
+  import("./BookModel").catch(() => ({ default: StaticCover })),
+);
 
 const evening = [
   "Пиковая дама",
@@ -345,13 +356,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
           <ArrowLeft aria-hidden />К каталогу
         </a>
         <article className="book-page">
-          <Suspense
-            fallback={
-              <div className="display-cover">
-                <Cover book={book} />
-              </div>
-            }
-          >
+          <Suspense fallback={<StaticCover book={book} />}>
             <Model key={book.id} book={book} />
           </Suspense>
           <div className="book-info">
@@ -393,7 +398,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
               </div>
               <ReserveButton reader={reader} book={book} />
             </div>
-            <BookActions reader={reader} book={book} />
+            <BookActions key={book.id} reader={reader} book={book} />
             {edition && (
               <p className="edition-credit">
                 Обложка экземпляра может отличаться.{" "}

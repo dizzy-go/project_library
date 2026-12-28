@@ -93,28 +93,65 @@ type Action =
   | { mode: "register"; book?: Book }
   | { mode: "confirm"; book: Book }
   | { mode: "cancel"; hold: Hold };
+const expired = "bibliouchet:session-expired";
+class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export async function request<T = void>(
   path: string,
   body?: object,
   token = sessionStorage.getItem(ticketKey),
 ): Promise<T> {
-  const response = await fetch(api + path, {
-    method: body ? "POST" : "GET",
-    headers: {
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (response.status === 204) return undefined as T;
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    if (response.status === 401 && token === sessionStorage.getItem(ticketKey))
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), 15000);
+  try {
+    const response = await fetch(api + path, {
+      signal: control.signal,
+      method: body ? "POST" : "GET",
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (response.status === 204) return undefined as T;
+    if (
+      response.status === 401 &&
+      token &&
+      token === sessionStorage.getItem(ticketKey)
+    ) {
       sessionStorage.removeItem(ticketKey);
-    throw Error(data?.message || "Запрос не выполнен");
+      window.dispatchEvent(new Event(expired));
+    }
+    const data = await response.json().catch((e) => {
+      if (control.signal.aborted) throw e;
+      return null;
+    });
+    if (!response.ok) {
+      throw new RequestError(
+        response.status,
+        data?.message || "Запрос не выполнен",
+      );
+    }
+    if (!data) throw Error("Библиотека временно недоступна");
+    return data;
+  } catch (e) {
+    if (control.signal.aborted)
+      throw Error(
+        body
+          ? "Сервер не ответил вовремя. Проверьте результат перед повтором."
+          : "Сервер не ответил вовремя. Повторите загрузку.",
+      );
+    throw e;
+  } finally {
+    clearTimeout(timer);
   }
-  if (!data) throw Error("Библиотека временно недоступна");
-  return data;
 }
 
 const message = (e: unknown) =>
@@ -157,8 +194,9 @@ export function useReader() {
       tell(ok);
       return true;
     } catch (e) {
+      if (session !== sessionStorage.getItem(ticketKey)) return false;
       tell(message(e));
-      if (!sessionStorage.getItem(ticketKey)) clearAccount();
+      if (e instanceof RequestError && e.status === 409) await refresh();
       return false;
     } finally {
       changing.current = false;
@@ -269,10 +307,16 @@ export function useReader() {
     setHolds(null);
     setNotice(null);
   }
+  const lastRefresh = useRef(0);
   async function refresh() {
     const n = ++version.current;
+    lastRefresh.current = 0;
     try {
-      const catalog = await request<{ items: Book[] }>("catalog");
+      const catalog = await request<{ items: Book[] }>(
+        "catalog",
+        undefined,
+        null,
+      );
       if (n !== version.current) return;
       setBooks(catalog.items);
       if (sessionStorage.getItem(ticketKey)) {
@@ -295,6 +339,7 @@ export function useReader() {
         if (rev === revision.current && !pendingSave.current)
           setSaved(library.favorites);
       }
+      lastRefresh.current = Date.now();
       setError("");
     } catch (e) {
       if (n !== version.current) return;
@@ -308,6 +353,16 @@ export function useReader() {
     }
   }
   useEffect(() => {
+    // A ticket, Telegram or background request may expire independently.
+    const expire = () => {
+      version.current++;
+      lastRefresh.current = 0;
+      clearAccount();
+      setAction(null);
+      tell("");
+      setError("Сессия истекла. Войдите снова.");
+    };
+    window.addEventListener(expired, expire);
     void refresh();
     const update = () => {
       if (!document.hidden) void refresh();
@@ -318,6 +373,7 @@ export function useReader() {
       version.current++;
       clearInterval(timer);
       window.removeEventListener("focus", update);
+      window.removeEventListener(expired, expire);
     };
   }, []);
   function open(next: Action | null) {
@@ -355,7 +411,8 @@ export function useReader() {
     setNotice(null);
     if (url === reservations && !me && !sessionStorage.getItem(ticketKey))
       open({ mode: "login" });
-    else void refresh();
+    else if (url === reservations || Date.now() - lastRefresh.current > 5000)
+      void refresh();
   }
   function reserve(book: Book) {
     if (reserved(book)) go(reservations);

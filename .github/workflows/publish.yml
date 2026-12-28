@@ -47,6 +47,7 @@ jobs:
           npm ci --prefix backend
           npm run build --prefix frontend
           npm run build:pages --prefix frontend
+          npm test --prefix frontend
           cp backend/openapi.json backend/public/
       - name: Регрессии и параллельные операции на временных базах
         working-directory: backend

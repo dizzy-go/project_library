@@ -401,10 +401,6 @@
     width: 100%;
     order: 3;
   }
-  .model-tools button {
-    width: 44px;
-    height: 44px;
-  }
   .organize select {
     max-width: 100%;
   }
