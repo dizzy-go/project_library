@@ -196,7 +196,14 @@ function App() {
         {error && (
           <div className="wrap">
             <p role="alert">
-              {error} <button onClick={refresh}>Обновить</button>
+              {error}{" "}
+              {reader.sessionExpired ? (
+                <button onClick={() => open({ mode: "login" })}>
+                  Войти снова
+                </button>
+              ) : (
+                <button onClick={refresh}>Обновить</button>
+              )}
             </p>
           </div>
         )}

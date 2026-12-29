@@ -83,6 +83,33 @@ await isolated(async () => {
     const a = await login("a"),
       b = await login("b"),
       staff = await login("staff", "librarian");
+    const background = (path) =>
+      fetch(url + path, {
+        headers: { Authorization: "Bearer " + a, "X-Biblio-Background": "1" },
+      });
+    const lastSeen = async () =>
+      (
+        await pool.query(
+          "select last_seen::text as seen from sessions join app_user using(user_id) where login='a'",
+        )
+      ).rows[0].seen;
+    await pool.query(
+      "update sessions set last_seen=now()-interval '1 hour' where user_id=(select user_id from app_user where login='a')",
+    );
+    const prior = await lastSeen();
+    for (const path of ["auth/me", "reservations", "reader/library"]) {
+      const res = await background(path);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      await res.json();
+    }
+    assert.equal(await lastSeen(), prior);
+    assert.equal((await background("staff/history")).status, 403);
+    await call("auth/me", a);
+    assert.notEqual(await lastSeen(), prior);
+    console.log(
+      "OK: passive refresh preserves inactivity timeout and permissions",
+    );
     await call("readers", a, undefined, 403);
     const stock = (query = {}) => call("staff/stock", staff, query);
     await call("staff/stock", a, {}, 403);
@@ -868,6 +895,10 @@ await isolated(async () => {
       0,
     );
     console.log("OK: archive permissions, 205 records, dates and paging");
+    await pool.query(
+      "update sessions set last_seen=now()-interval '9 hours' where user_id=(select user_id from app_user where login='a')",
+    );
+    assert.equal((await background("auth/me")).status, 401);
     const revocable = (await call("reader/ticket", account.token, {})).code;
     const goodbye = await fetch(url + "auth/logout", {
       method: "POST",

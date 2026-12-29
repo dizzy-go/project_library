@@ -123,7 +123,9 @@ api.post("/auth/register", async (req, res) =>
 );
 api.post("/auth/login", async (req, res) => res.json(await signIn(req.body)));
 api.use(async (req, res, next) => {
-  const { sid, me } = await auth(req.headers.authorization);
+  const passive =
+    req.method === "GET" && req.get("X-Biblio-Background") === "1";
+  const { sid, me } = await auth(req.headers.authorization, passive);
   res.locals = { sid, me, id: me.user_id, head: me.role === "head" };
   next();
 });

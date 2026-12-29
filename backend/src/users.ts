@@ -180,7 +180,7 @@ export async function signIn(body: unknown) {
     return startSession(c, u);
   });
 }
-export async function auth(header?: string) {
+export async function auth(header?: string, passive = false) {
   let sid;
   try {
     sid = (
@@ -192,7 +192,10 @@ export async function auth(header?: string) {
   check(sid, "UNAUTHORIZED", "Войдите в систему", 401);
   const u = (
     await pool.query(
-      "update sessions s set last_seen=clock_timestamp() from app_user u where s.id=$1 and s.user_id=u.user_id and u.is_active and last_seen>now()-interval '8 hours' returning u.user_id,u.login,u.full_name,u.role,u.reader_id",
+      // Background reads must not turn an unattended tab into an endless session.
+      passive
+        ? "select u.user_id,u.login,u.full_name,u.role,u.reader_id from sessions s join app_user u using(user_id) where s.id=$1 and u.is_active and s.last_seen>now()-interval '8 hours'"
+        : "update sessions s set last_seen=clock_timestamp() from app_user u where s.id=$1 and s.user_id=u.user_id and u.is_active and last_seen>now()-interval '8 hours' returning u.user_id,u.login,u.full_name,u.role,u.reader_id",
       [sid],
     )
   ).rows[0];

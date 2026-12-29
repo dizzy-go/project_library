@@ -104,6 +104,7 @@ try {
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  const passiveReads = [];
   let catalog = 0;
   let missingSpine = false;
   let holds = [],
@@ -129,6 +130,8 @@ try {
       return route.fulfill({ path: fileURLToPath(url) });
     }
     const api = u.pathname.slice("/api/v1/".length);
+    if (route.request().headers()["x-biblio-background"] === "1")
+      passiveReads.push(api);
     if (api === "catalog") {
       catalog++;
       return route.fulfill({ json: { items: books } });
@@ -249,6 +252,24 @@ try {
   await page.waitForURL(site + "books/B1");
   assert.equal(await el("input[name=percent]").inputValue(), "15");
   await page.goto(site + "reservations");
+  await el(".ticket button").waitFor();
+  const recovered = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/reader/library") &&
+      r.request().headers()["x-biblio-background"] === "1",
+  );
+  const before = catalog;
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await recovered;
+  assert.equal(catalog, before + 1);
+  assert.deepEqual([...new Set(passiveReads)].sort(), [
+    "auth/me",
+    "reader/library",
+    "reservations",
+  ]);
   await el(".ticket button").click();
   await el("[role=alert]").waitFor();
   assert.equal(await page.locator(".ticket").count(), 0);
@@ -256,6 +277,9 @@ try {
     await page.evaluate(() => sessionStorage.getItem("ticket")),
     null,
   );
+  await page.getByRole("button", { name: "Войти снова" }).click();
+  await el("dialog[open] input[name=login]").waitFor();
+  await page.keyboard.press("Escape");
   waitTest = true;
   books[0].available = [];
   await page.goto(site + "books/B0");
