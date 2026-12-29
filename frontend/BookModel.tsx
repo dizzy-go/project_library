@@ -35,12 +35,13 @@ const clamp = (v: number, min: number, max: number) =>
 export default function BookModel({
   book,
   binding,
+  onFail,
 }: {
   book: Book;
   binding: Showcase;
+  onFail: () => void;
 }) {
   const [images, mark] = useState(0);
-  const [failed, fail] = useState(false);
   const [flat, toggle] = useState(false);
   // Three independent loads. A duplicate load event must not unlock an incomplete book.
   const ready = images === 7;
@@ -53,10 +54,16 @@ export default function BookModel({
     );
   }
   useEffect(() => {
-    if (ready || failed) return;
-    const timeout = setTimeout(() => fail(true), 12000);
+    if (ready) {
+      // Only move keyboard focus if the reader is still waiting in this preview.
+      const surface = scene.current;
+      if (surface?.closest(".book-preview") === document.activeElement)
+        surface.focus({ preventScroll: true });
+      return;
+    }
+    const timeout = setTimeout(onFail, 12000);
     return () => clearTimeout(timeout);
-  }, [ready, failed]);
+  }, [ready, onFail]);
   const print = (src: string, flag: number) => (
     <img
       className="publisher-print"
@@ -66,7 +73,7 @@ export default function BookModel({
       referrerPolicy="no-referrer"
       decoding="async"
       onLoad={() => mark((n) => n | flag)}
-      onError={() => fail(true)}
+      onError={onFail}
     />
   );
   const initial =
@@ -127,12 +134,6 @@ export default function BookModel({
     ],
     ["Сбросить вид", RotateCcw, reset],
   ] as const;
-  if (failed || !window.CSS?.supports("transform-style", "preserve-3d"))
-    return (
-      <div className="display-cover">
-        <Cover book={book} />
-      </div>
-    );
   return (
     <>
       {flat && (

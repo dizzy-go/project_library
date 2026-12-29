@@ -1,5 +1,5 @@
 import { ShareBook } from "./ShareBook";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useCallback } from "react";
 import { Spines, BookActions, Reviews } from "./Shelves";
 import { bookList, genre, recommend, today } from "./books";
 import { Search, Sun, Heart } from "lucide-react";
@@ -28,8 +28,65 @@ function StaticCover({ book }: { book: Book }) {
 }
 // A missing chunk after a deployment should never prevent a reservation.
 const Model = lazy(() =>
-  import("./BookModel").catch(() => ({ default: StaticCover })),
+  import("./BookModel").catch(() => ({
+    default: ({ book }: { book: Book }) => (
+      <>
+        <StaticCover book={book} />
+        <p role="status">Для просмотра в 3D обновите страницу.</p>
+      </>
+    ),
+  })),
 );
+
+function deferModel() {
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  return Boolean(
+    connection?.saveData ||
+    connection?.effectiveType === "slow-2g" ||
+    connection?.effectiveType === "2g",
+  );
+}
+
+function BookPreview({ book }: { book: Book }) {
+  const binding = showcase(book);
+  const [mode, change] = useState(() => (deferModel() ? "manual" : "auto"));
+  const slot = useRef<HTMLDivElement>(null);
+  const failed = useCallback(() => change("failed"), []);
+  if (!binding || !window.CSS?.supports("transform-style", "preserve-3d"))
+    return <StaticCover book={book} />;
+  const retry = mode === "failed";
+  return (
+    <div ref={slot} className="book-preview" tabIndex={-1}>
+      {retry || mode === "manual" ? (
+        <div className="display-cover">
+          <Cover book={book} />
+          <p role="status">
+            {retry
+              ? "Не удалось загрузить все стороны книги."
+              : "Для экономии трафика показана обложка."}
+          </p>
+          <button
+            className="outline"
+            onClick={() => {
+              slot.current?.focus({ preventScroll: true });
+              change("requested");
+            }}
+          >
+            {retry ? "Повторить загрузку 3D" : "Загрузить 3D"}
+          </button>
+        </div>
+      ) : (
+        <Suspense fallback={<StaticCover book={book} />}>
+          <Model book={book} binding={binding} onFail={failed} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
 
 const evening = [
   "Пиковая дама",
@@ -345,7 +402,6 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
   const { books } = reader;
   const about = synopsis(book);
   const edition = displayedEdition(book);
-  const model = showcase(book);
   const related =
     books
       ?.filter((b) => b.author === book.author && b.id !== book.id)
@@ -378,13 +434,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
           <ShareBook key={book.id} book={book} />
         </div>
         <article className="book-page">
-          <Suspense fallback={<StaticCover book={book} />}>
-            {model ? (
-              <Model key={book.id} book={book} binding={model} />
-            ) : (
-              <StaticCover book={book} />
-            )}
-          </Suspense>
+          <BookPreview key={book.id} book={book} />
           <div className="book-info">
             <div className="book-heading">
               <h1 id={"title-" + book.id}>{book.title}</h1>

@@ -597,8 +597,28 @@ try {
   await el(".display-cover").waitFor();
   assert.equal(await el(".display-cover img").getAttribute("src"), sameFront);
   assert.equal(await page.locator(".turntable").count(), 0);
+  missingSpine = false;
+  await page
+    .getByRole("button", { name: "Повторить загрузку 3D" })
+    .press("Enter");
+  await el(".turntable:focus").waitFor();
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "connection", {
+      configurable: true,
+      value: { saveData: true },
+    }),
+  );
+  await page.reload();
+  const enable = page.getByRole("button", { name: "Загрузить 3D" });
+  await enable.waitFor();
+  assert.equal(await page.locator(".publisher-print").count(), 0);
+  assert.equal(await el(".display-cover img").getAttribute("src"), sameFront);
+  await enable.press("Enter");
+  await el(".turntable:focus").waitFor();
   await page.route("**/BookModel-*.js", (r) => r.abort());
   await page.goto(site + "books/B1");
+  await enable.click();
+  await page.getByText("Для просмотра в 3D обновите страницу.").waitFor();
   await page.waitForLoadState("networkidle");
   await el(".display-cover").waitFor();
   await el(".pickup .reserve").click();
