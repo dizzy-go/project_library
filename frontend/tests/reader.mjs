@@ -6,6 +6,7 @@ import { chromium } from "playwright-core";
 // Use only the production bundle and a simulated API, never a live account.
 const root = new URL("../../backend/public/site/", import.meta.url);
 const site = "http://127.0.0.1/site/";
+const publicSite = "https://library.test/site/";
 const books = ["Шинель", "Ревизор", "Мёртвые души"].map((title, i) => ({
   id: "B" + i,
   title,
@@ -26,8 +27,20 @@ const editions = await readFile(
   new URL("../editions.ts", import.meta.url),
   "utf8",
 );
-const catalogue = [...editions.matchAll(/isbn: "([\d-]+)"/g)].map((m) => m[1]);
-assert.deepEqual(Object.keys(bindings).sort(), catalogue.sort());
+const sources = new Map(
+  [...editions.matchAll(/isbn: "([\d-]+)",\s*source:\s*"([^"]+)"/g)].map(
+    ([, isbn, source]) => [isbn, source],
+  ),
+);
+assert.equal(sources.size, 48);
+assert.deepEqual(Object.keys(bindings).sort(), [...sources.keys()].sort());
+const coversDoc = await readFile(
+  new URL("../EDITIONS.md", import.meta.url),
+  "utf8",
+);
+const credits = (
+  await readFile(new URL("../SHOWCASE.md", import.meta.url), "utf8")
+).split("\n");
 for (const [isbn, binding] of Object.entries(bindings)) {
   assert(
     binding.width > 0 && binding.height > binding.width && binding.pages > 0,
@@ -63,6 +76,25 @@ const complete = new Set();
 for (const [key, base] of Object.entries(bindings)) {
   const model = alternatives[key] ?? base;
   const isbn = model.isbn ?? key;
+  const source = model.source ?? sources.get(key);
+  assert.ok(coversDoc.includes("[" + key + "](" + sources.get(key) + ")"), key);
+  assert.ok(
+    credits.some(
+      (line) =>
+        line.includes("](" + source + ")") && line.includes("| " + isbn + " |"),
+    ),
+    isbn,
+  );
+  const localCover = new URL(
+    "../covers/" + key.replaceAll("-", "") + ".jpg",
+    import.meta.url,
+  );
+  assert.ok((await readFile(localCover)).length > 0, key);
+  const id = source.match(/^https:\/\/eksmo\.ru\/book\/[\w-]+-ITD(\d+)\/$/);
+  assert.ok(
+    id && model.back.includes("/ITD" + id[1].padStart(15, "0") + "/"),
+    isbn,
+  );
   const code = isbn.replaceAll("-", "");
   assert.match(code, /^97[89]\d{10}$/);
   assert.equal(
@@ -81,13 +113,6 @@ for (const [key, base] of Object.entries(bindings)) {
     assert.equal(
       model.front,
       model.back.replace("cover4__w410", "cover1__w820"),
-    );
-    const id = model.source.match(
-      /^https:\/\/eksmo\.ru\/book\/[\w-]+-ITD(\d+)\/$/,
-    );
-    assert.ok(
-      id && model.front.includes("/ITD" + id[1].padStart(15, "0") + "/"),
-      isbn,
     );
     assert.ok(!base.spine);
   }
@@ -120,7 +145,11 @@ try {
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="52"></svg>',
       });
     }
-    if (u.origin !== new URL(site).origin) return route.abort();
+    if (
+      u.origin !== new URL(site).origin &&
+      u.origin !== new URL(publicSite).origin
+    )
+      return route.abort();
     if (u.pathname.startsWith("/site/")) {
       const file = u.pathname.startsWith("/site/assets/")
         ? u.pathname.slice(6)
@@ -217,6 +246,53 @@ try {
     await el(".turntable").evaluate((el) => getComputedStyle(el).touchAction),
     "pan-y pinch-zoom",
   );
+  await page.evaluate(() =>
+    history.replaceState(
+      null,
+      "",
+      location.pathname + "?private=example#discard",
+    ),
+  );
+  const share = page.getByRole("button", { name: "Поделиться" });
+  await share.click();
+  const link = page.getByLabel("Ссылка на карточку");
+  assert.equal(await link.inputValue(), site + "books/B0");
+  assert.equal(await page.locator(".share-book>svg").count(), 0);
+  assert.equal(await page.locator(".print-label").count(), 0);
+  const copy = page.getByRole("button", { name: "Скопировать ссылку" });
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    }),
+  );
+  await copy.click();
+  await page.getByText("Скопируйте выделенную ссылку вручную.").waitFor();
+  assert.ok(
+    await link.evaluate(
+      (input) =>
+        document.activeElement === input &&
+        input.selectionStart === 0 &&
+        input.selectionEnd === input.value.length,
+    ),
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText(value) {
+          window.copiedUrl = value;
+        },
+      },
+    }),
+  );
+  await copy.click();
+  await page.getByText("Ссылка скопирована").waitFor();
+  assert.equal(await page.evaluate(() => window.copiedUrl), site + "books/B0");
+  await page.evaluate(() => delete navigator.clipboard);
+  await page.keyboard.press("Escape");
+  assert.ok(await share.evaluate((b) => b === document.activeElement));
+  await page.evaluate(() => history.replaceState(null, "", location.pathname));
   await el(".turntable").press("+");
   await el(".turntable").press("+");
   assert(await el('[aria-label="Увеличить"]').isDisabled());
@@ -523,9 +599,40 @@ try {
   await el(".display-cover").waitFor();
   await el(".pickup .reserve").click();
   await el("dialog[open] input").waitFor();
+  await page.goto(publicSite + "books/B2?omit=yes");
+  await share.click();
+  await page.locator(".share-book > svg").waitFor();
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printRequested = true;
+    };
+  });
+  await page.getByRole("button", { name: "Печать для полки" }).click();
+  assert.ok(await page.evaluate(() => window.printRequested));
+  await page.evaluate(() => (document.documentElement.dataset.theme = "cyber"));
+  await page.emulateMedia({ media: "print" });
+  assert.equal(
+    await page
+      .locator(".book-label small")
+      .evaluate((el) => getComputedStyle(el).color),
+    "rgb(0, 0, 0)",
+  );
+  assert.ok(await page.locator("#root").isHidden());
+  await page.locator(".book-label svg").waitFor();
+  assert.equal(
+    await page.locator(".book-label small").textContent(),
+    publicSite + "books/B2",
+  );
+  assert.equal(
+    await page.locator(".book-label strong").textContent(),
+    books[2].title,
+  );
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("Escape");
+  await page.locator(".book-label").waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
   console.log(
-    "OK: shelf, 3D, offline model fallback, reservation, 409 refresh, independent drafts, session expiry, guest waitlist, pickup and direct loans",
+    "OK: sharing, shelf label, shelf, 3D, offline model fallback, reservation, 409 refresh, independent drafts, session expiry, guest waitlist, pickup and direct loans",
   );
 } finally {
   await browser.close();

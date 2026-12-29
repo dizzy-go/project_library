@@ -296,6 +296,14 @@ export default function BookModel({
             target="_blank"
             rel="noopener noreferrer"
             href={binding.source}
+            aria-label={
+              (binding.alternate ? "Другое издание" : "Издание в 3D") +
+              " · Эксмо, " +
+              binding.title +
+              ", ISBN " +
+              binding.isbn +
+              " (источник в новой вкладке)"
+            }
           >
             {binding.alternate ? "Другое издание" : "Издание в 3D"} · Эксмо
           </a>

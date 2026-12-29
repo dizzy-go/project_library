@@ -1,3 +1,4 @@
+import { ShareBook } from "./ShareBook";
 import { lazy, Suspense } from "react";
 import { Spines, BookActions, Reviews } from "./Shelves";
 import { bookList, genre, recommend, today } from "./books";
@@ -371,9 +372,12 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
   return (
     <>
       <div className="wrap">
-        <a className="text-link back" href={catalog}>
-          <ArrowLeft aria-hidden />К каталогу
-        </a>
+        <div className="book-links">
+          <a className="text-link back" href={catalog}>
+            <ArrowLeft aria-hidden />К каталогу
+          </a>
+          <ShareBook key={book.id} book={book} />
+        </div>
         <article className="book-page">
           <Suspense fallback={<StaticCover book={book} />}>
             {model ? (

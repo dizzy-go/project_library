@@ -616,3 +616,93 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+.book-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.book-links .text-link {
+  min-height: 44px;
+}
+.share-book {
+  padding: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.share-book h2 {
+  margin: 12px 22px 10px;
+  font-size: 1.35rem;
+}
+.share-book p {
+  margin: 12px 0;
+}
+.share-book > svg {
+  width: min(224px, 100%);
+  height: auto;
+}
+.share-book input {
+  padding: 10px;
+  width: 100%;
+  font: inherit;
+  border: 1px solid var(--muted);
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: var(--radius);
+  margin-bottom: 14px;
+}
+.share-book [role="status"]:not(:empty) {
+  margin-top: 12px;
+}
+.share-book .print-label {
+  display: flex;
+  margin: 6px auto 0;
+}
+.book-label {
+  display: none;
+}
+@media print {
+  html:has(body > .book-label),
+  body:has(> .book-label) {
+    color-scheme: light;
+    background: white;
+    color: black;
+    overflow: visible;
+  }
+  body:has(> .book-label) > :not(.book-label),
+  body:has(> .book-label) .share-book[open] {
+    display: none;
+  }
+  .book-label {
+    display: flex;
+    align-items: center;
+    width: min(105mm, 100%);
+    padding: 3mm;
+    border: 0.25mm dashed #888;
+    break-inside: avoid;
+    color: black;
+    font:
+      10pt/1.35 Arial,
+      sans-serif;
+    overflow-wrap: anywhere;
+  }
+  .book-label svg {
+    width: 35mm;
+    height: auto;
+    flex: none;
+    margin-right: 2mm;
+  }
+  .book-label strong,
+  .book-label small {
+    color: inherit;
+    display: block;
+    margin-top: 1.5mm;
+  }
+  .book-label strong {
+    font-size: 13pt;
+  }
+}
