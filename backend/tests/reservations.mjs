@@ -685,6 +685,13 @@ await isolated(async () => {
       201,
     );
     assert.equal(sameDay.requested_due_date, day(0));
+    const week = (await stock()).schedule;
+    assert.deepEqual(
+      week.map((s) => s.day),
+      Array.from({ length: 7 }, (_, i) => day(i)),
+    );
+    assert.equal(week[0].pickups, 1);
+    assert.equal(week[1].pickups, 0);
     assert.equal(
       (await call("reservations", staff)).items.find((x) => x.id === sameDay.id)
         .deadline_days,
@@ -695,6 +702,31 @@ await isolated(async () => {
     assert.equal(localDate.format(Date.parse(sameDay.expires_at) - 1), day(0));
     assert.equal(localDate.format(Date.parse(sameDay.expires_at)), day(1));
     await call("reservations/" + sameDay.id + "/cancel", account.token, {});
+    assert.equal((await stock()).schedule[0].pickups, 0);
+    await pool.query(
+      "insert into book(book_code,title,author,year,udk) values('week','Неделя','Автор',2000,'82')",
+    );
+    const edge = await call(
+      "reservations",
+      account.token,
+      { book_code: "week", due_date: day(6) },
+      201,
+    );
+    assert.equal((await stock()).schedule[6].pickups, 1);
+    const edgeLoan = await call(
+      "reservations/" + edge.id + "/issue",
+      staff,
+      {},
+      201,
+    );
+    const issuedDay = (await stock()).schedule[6];
+    assert.equal(issuedDay.returns, 1);
+    assert.equal(issuedDay.pickups, 0);
+    await call("loans/" + edgeLoan.loan_id + "/return", staff, {});
+    assert.equal((await stock()).schedule[6].returns, 0);
+    console.log(
+      "OK: Moscow schedule, day 0 to day 6, pickup, issue and return",
+    );
     assert.equal(
       (await call("reservations", account.token)).items.find(
         (x) => x.id === sameDay.id,

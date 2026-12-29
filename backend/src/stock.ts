@@ -18,6 +18,7 @@ export async function stock(input: unknown) {
     `
  with copies as (
  select b.book_code,b.title,b.author,b.inventory_no,e.edition,
+ coalesce(l.due_date::date,((h.expires_at-interval '1 microsecond') at time zone 'Europe/Moscow')::date) deadline,
  case when (b.status='on_loan')<>(l.loan_id is not null)
         or (h.id is not null and b.status<>'available') then 'conflict'
       when b.status='written_off' then 'written_off'
@@ -31,8 +32,14 @@ export async function stock(input: unknown) {
  select edition,min(title) title,count(*)::int copies,count(*) filter(where state='free')::int free,
  (select count(*)::int from ${activeQueue} w where w.book_code=c.edition) waiting
  from copies c where edition is not null group by edition
+ ), week as (
+ select (statement_timestamp() at time zone 'Europe/Moscow')::date+n as day from generate_series(0,6) n
+ ), schedule as (
+ select day,count(*) filter(where state='held') pickups,count(*) filter(where state='issued') returns
+ from week left join copies on deadline=day group by day
  )
  select count(*)::int total,
+ (select json_agg(s order by day) from schedule s) schedule,
  count(*) filter(where state='free')::int free,
  count(*) filter(where state='held')::int held,
  count(*) filter(where state='issued')::int issued,
