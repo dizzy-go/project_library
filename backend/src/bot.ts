@@ -351,37 +351,59 @@ function format(d: string) {
 // Both the daily job and a return can find the same edition. Claim each event once.
 export async function reminders() {
   if (!process.env.TELEGRAM_BOT_TOKEN) return;
-  const { rows } = await pool.query(
-    `with events as (
+  const eligible = `with events as (
  select l.reader_id,'due:'||l.loan_id||':'||l.due_date as event,
- 'Верните «'||title||'» до '||to_char(l.due_date,'DD.MM.YYYY') as msg, null::timestamptz expires_at
+ 'Верните «'||title||'» до '||to_char(l.due_date,'DD.MM.YYYY') as msg,
+ null::timestamptz expires_at,null::text edition
  from loan l join book using(book_code) where l.return_date is null and l.due_date::date between $1::date and $1::date+1
- union all select w.reader_id,'wait:'||w.id,'В библиотеке доступна книга «'||b.title||'». Проверьте наличие в каталоге.', null
+ union all select w.reader_id,'wait:'||w.id,'В библиотеке доступна книга «'||b.title||'». Проверьте наличие в каталоге.', null,w.book_code
  from waiting w join book b using(book_code) where exists(
  select from edition_copy e join book b using(book_code) left join live_hold h using(book_code)
  where e.edition=w.book_code and ${freeCopy})
- union all select h.reader_id,'hold:'||h.id,'Бронь №'||h.id||' оформлена. Книга «'||b.title||'» ждёт вас.', h.expires_at
+ union all select h.reader_id,'hold:'||h.id,'Бронь №'||h.id||' оформлена. Книга «'||b.title||'» ждёт вас.', h.expires_at,null
  from live_hold h join book b using(book_code) join bot_link t using(reader_id) where h.created_at>=t.linked_at)
  select e.*,chat_id from events e join bot_link using(reader_id) join app_user using(reader_id) join reader using(reader_id)
- left join bot_delivery d using(reader_id,event) where is_active and status='active' and chat_id is not null and d.event is null limit 40`,
+ left join bot_delivery d using(reader_id,event)
+ where role='reader' and is_active and status='active' and chat_id is not null and d.event is null`;
+  const { rows } = await pool.query(
+    `${eligible} order by expires_at nulls last,event,reader_id limit 40`,
     [today()],
   );
-  for (const { reader_id, event, msg, chat_id, expires_at } of rows) {
+  for (const { reader_id, event, chat_id } of rows) {
+    // A previous send can take seconds. Re-read the event, recipient and permission
+    // in the same statement that claims the delivery, before contacting Telegram.
     const claim = await pool.query(
-      "insert into bot_delivery(reader_id,event) select reader_id,$2 from bot_link where reader_id=$1 and chat_id=$3 on conflict do nothing",
-      [reader_id, event, chat_id],
+      `with current_event as (
+       ${eligible} and e.reader_id=$2 and e.event=$3 and chat_id=$4
+    ), claimed as (
+       insert into bot_delivery(reader_id,event) select reader_id,event from current_event
+       on conflict do nothing returning reader_id,event,sent_at::text as receipt
+    ) select * from current_event join claimed using(reader_id,event)`,
+      [today(), reader_id, event, chat_id],
     );
     if (!claim.rowCount) continue;
+    const { msg, expires_at, edition, receipt } = claim.rows[0];
+    const buttons = edition
+      ? [
+          [
+            {
+              text: "Открыть книгу",
+              url: site + "books/" + encodeURIComponent(edition),
+            },
+          ],
+          ...menu,
+        ]
+      : menu;
     try {
       await telegram("sendMessage", {
         chat_id,
         text: expires_at ? msg + " " + pickup(expires_at) : msg,
-        reply_markup: { inline_keyboard: menu },
+        reply_markup: { inline_keyboard: buttons },
       });
     } catch {
       await pool.query(
-        "delete from bot_delivery where reader_id=$1 and event=$2",
-        [reader_id, event],
+        "delete from bot_delivery where reader_id=$1 and event=$2 and sent_at=$3::timestamptz",
+        [reader_id, event, receipt],
       );
     }
   }

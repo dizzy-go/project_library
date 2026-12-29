@@ -278,7 +278,7 @@ await isolated(async () => {
     const { webhook, reminders } = await import("../dist/bot.js");
     const realFetch = globalThis.fetch;
     try {
-      let beforeGetMe;
+      let beforeGetMe, beforeSend;
       let buttons;
       const messages = [];
       globalThis.fetch = async (url, init) => {
@@ -287,6 +287,7 @@ await isolated(async () => {
         if (String(url).endsWith("/getMe")) await beforeGetMe?.();
         const data = JSON.parse(init.body);
         if (data.text) {
+          await beforeSend?.(data);
           messages.push(data.text);
           buttons = data.reply_markup?.inline_keyboard.flat();
         }
@@ -359,6 +360,33 @@ await isolated(async () => {
       });
       assert.match(messages.at(-1), /6\. «Повесть 6»/);
       assert.ok(buttons.some((b) => b.callback_data === "waiting:0"));
+      // Simulate availability changing while Telegram is sending the first item.
+      const deliveries = messages.length;
+      beforeSend = async () => {
+        beforeSend = undefined;
+        await pool.query(
+          "update book set status='on_loan' where book_code like 'p%'",
+        );
+      };
+      await reminders();
+      assert.equal(messages.length, deliveries + 1);
+      const firstLink = buttons.find((b) => b.text === "Открыть книгу");
+      assert.ok(firstLink?.url.includes("/books/p"));
+      await pool.query(
+        "update book set status='available' where book_code like 'p%'",
+      );
+      beforeSend = async () => {
+        beforeSend = undefined;
+        throw Error("mock network failure");
+      };
+      await reminders();
+      assert.equal(messages.length, deliveries + 5);
+      await Promise.all([reminders(), reminders()]);
+      assert.equal(new Set(messages.slice(deliveries)).size, 6);
+      assert.equal(messages.length, deliveries + 6);
+      console.log(
+        "OK: stale Telegram batches, retry after outage and concurrent delivery",
+      );
       await pool.query("delete from waiting where book_code like 'p%'");
       await pool.query("delete from book where book_code like 'p%'");
       await webhook(key, {
