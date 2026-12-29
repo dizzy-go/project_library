@@ -103,7 +103,13 @@ function currentPath() {
   return path;
 }
 
+type Verification =
+  | { kind: "reserve"; copy: string; due: string }
+  | { kind: "cancel"; id: number }
+  | { kind: "wait"; edition: string };
+
 type Action =
+  | { mode: "verify"; target: Verification; title: string }
   | { mode: "login"; book?: Book }
   | { mode: "register"; book?: Book }
   | { mode: "confirm"; book: Book }
@@ -178,6 +184,8 @@ export async function request<T = void>(
   }
 }
 
+const uncertain = (e: unknown) =>
+  !(e instanceof RequestError) || e.status >= 500 || e.status === 408;
 const message = (e: unknown) =>
   e instanceof Error && !(e instanceof TypeError)
     ? e.message
@@ -202,7 +210,7 @@ export function useReader() {
   const [pending, sending] = useState(false);
   const changing = useRef(false);
   async function update(
-    body: object,
+    body: Record<string, unknown>,
     path = "reader/reading",
     ok = "Сохранено",
   ) {
@@ -220,8 +228,19 @@ export function useReader() {
       return true;
     } catch (e) {
       if (session !== sessionStorage.getItem(ticketKey)) return false;
+      if (uncertain(e) || (e instanceof RequestError && e.status === 409)) {
+        const updated = await refresh();
+        if (session !== sessionStorage.getItem(ticketKey)) return false;
+        if (
+          body.kind === "wait" &&
+          updated &&
+          updated.waiting.some((w) => w.id === body.book_code) === body.join
+        ) {
+          tell(ok);
+          return true;
+        }
+      }
       tell(message(e));
-      if (e instanceof RequestError && e.status === 409) await refresh();
       return false;
     } finally {
       changing.current = false;
@@ -331,7 +350,7 @@ export function useReader() {
       }
     }
   }
-  const selected = action && action.mode !== "cancel" ? action.book : undefined;
+  const selected = action && "book" in action ? action.book : undefined;
   const current = selected && books?.find((b) => b.id === selected.id);
   const reserved = (b: Book) =>
     holds?.some(
@@ -379,6 +398,7 @@ export function useReader() {
       if (n !== version.current) return;
       setBooks(catalog.items);
       const token = sessionStorage.getItem(ticketKey);
+      let updated: Reading | undefined;
       if (token) {
         const user = await request<Account>(
           "auth/me",
@@ -400,7 +420,8 @@ export function useReader() {
         setMe(user);
         setHolds(data.items);
         setLoans(library.loans);
-        profile(library.reading ?? initial);
+        updated = library.reading;
+        profile(updated ?? initial);
         if (rev === revision.current && !pendingSave.current)
           setSaved(library.favorites);
       }
@@ -408,6 +429,7 @@ export function useReader() {
       setError((prev) =>
         !token && passive && prev === expiredMessage ? prev : "",
       );
+      return updated;
     } catch (e) {
       if (n !== version.current) return;
       if (restoring && !sessionStorage.getItem(ticketKey)) {
@@ -519,13 +541,38 @@ export function useReader() {
     if (reserved(book) || borrowed(book)) go(reservations);
     else open({ mode: me ? "confirm" : "login", book });
   }
+  // Reconcile ambiguous writes only against this reader's refreshed account.
+  // Never substitute another available copy or resubmit a write on reconnect.
+  useEffect(() => {
+    if (busy || action?.mode !== "verify" || !me || !holds) return;
+    const { target } = action;
+    if (target.kind === "wait") {
+      if (!reading.waiting.some((w) => w.id === target.edition)) return;
+    } else {
+      const match = holds.find((h) =>
+        target.kind === "cancel"
+          ? h.id === target.id && h.state === "cancelled"
+          : h.state === "held" &&
+            h.book_code === target.copy &&
+            h.requested_due_date === target.due,
+      );
+      if (!match) return;
+      setNotice({ id: match.id, state: match.state });
+    }
+    open(null);
+    navigate(reservations);
+    if (target.kind === "wait") tell("Вы в листе ожидания");
+  }, [busy, action, me, holds, reading.waiting]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !action) return;
     setBusy(true);
     setFormError("");
     setNotice(null);
+    let target: Verification | undefined;
     try {
+      // The finally block refreshes the account, including on manual rechecks.
+      if (action.mode === "verify") return;
       if (action.mode === "login" || action.mode === "register") {
         const form = Object.fromEntries(new FormData(event.currentTarget));
         if (action.mode === "register") {
@@ -560,26 +607,33 @@ export function useReader() {
         if (!current.available.length) {
           if (!reading.waiting.some((w) => w.id === current.id)) {
             if (!form.has("wait")) return;
+            target = { kind: "wait", edition: current.id };
             await request("reader/reading", {
               kind: "wait",
               book_code: current.id,
               join: true,
             });
-            tell("Книга добавлена в лист ожидания");
           }
           open(null);
           navigate(reservations);
+          if (target) tell("Вы в листе ожидания");
           return;
         }
         if (!form.has("due_date")) return;
+        target = {
+          kind: "reserve",
+          copy: current.available[0],
+          due: String(form.get("due_date")),
+        };
         const h = await request<{ id: number }>("reservations", {
-          book_code: current.available[0],
-          due_date: form.get("due_date"),
+          book_code: target.copy,
+          due_date: target.due,
         });
         setNotice({ id: h.id, state: "held" });
         navigate(reservations);
         open(null);
       } else {
+        target = { kind: "cancel", id: action.hold.id };
         await request("reservations/" + action.hold.id + "/cancel", {});
         setNotice({ id: action.hold.id, state: "cancelled" });
         open(null);
@@ -592,6 +646,19 @@ export function useReader() {
       ) {
         clearAccount();
         open({ mode: "login", book: current });
+      } else if (
+        (action.mode === "cancel" || action.mode === "confirm") &&
+        target &&
+        uncertain(e)
+      ) {
+        const verify: Action = {
+          mode: "verify",
+          target,
+          title:
+            action.mode === "cancel" ? action.hold.title : action.book.title,
+        };
+        setAction((previous) => (previous === action ? verify : previous));
+        return;
       }
       setFormError(message(e));
     } finally {

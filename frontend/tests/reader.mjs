@@ -209,7 +209,9 @@ try {
           join: true,
         });
         waiting = [{ id: "B0", position: 1 }];
-        return route.fulfill({ status: 204 });
+        return waitTest === "lost"
+          ? route.abort("connectionreset")
+          : route.fulfill({ status: 204 });
       }
       books[0].available = ["B0"];
       return route.fulfill({
@@ -356,15 +358,20 @@ try {
   await page.getByRole("button", { name: "Войти снова" }).click();
   await el("dialog[open] input[name=login]").waitFor();
   await page.keyboard.press("Escape");
-  waitTest = true;
   books[0].available = [];
-  await page.goto(site + "books/B0");
-  await el(".pickup .reserve").click();
-  await el("input[name=login]").fill("reader");
-  await el("input[name=password]").fill("example-test");
-  await el("dialog[open] .primary").click();
-  await page.getByRole("button", { name: "Встать в очередь" }).click();
-  await el(".waiting").waitFor();
+  for (const response of ["normal", "lost"]) {
+    waitTest = response;
+    waiting = [];
+    await page.evaluate(() => sessionStorage.removeItem("ticket"));
+    await page.goto(site + "books/B0");
+    await el(".pickup .reserve").click();
+    await el("input[name=login]").fill("reader");
+    await el("input[name=password]").fill("example-test");
+    await el("dialog[open] .primary").click();
+    await page.getByRole("button", { name: "Встать в очередь" }).click();
+    await el(".waiting").waitFor();
+    await page.getByText("Вы в листе ожидания", { exact: true }).waitFor();
+  }
   books[0].available = ["B0"];
   await page.reload();
   await el(".waiting .primary").waitFor();
@@ -378,6 +385,108 @@ try {
   await el(".calendar").waitFor();
   await page.keyboard.press("Escape");
   waiting = [];
+
+  // The server can finish a write even when its reply never reaches the browser.
+  let writes = 0;
+  let offline = false;
+  let differentCopy = false;
+  const recovery = async (route) => {
+    const req = route.request();
+    if (req.method() === "POST") writes++;
+    if (offline) return route.abort();
+    if (req.method() !== "POST") return route.fallback();
+    if (req.url().endsWith("/reservations")) {
+      const { book_code, due_date } = req.postDataJSON();
+      assert.equal(book_code, "COPY-17");
+      holds = [
+        {
+          id: 76,
+          title: books[1].title,
+          author: books[1].author,
+          state: "held",
+          book_code,
+          requested_due_date: due_date,
+          expires_at: "2099-12-01T21:00:00Z",
+        },
+      ];
+      if (differentCopy) holds[0].book_code = "COPY-18";
+      books[1].available = [differentCopy ? "COPY-17" : "COPY-18"];
+    } else if (req.url().endsWith("/reservations/76/cancel")) {
+      holds[0].state = "cancelled";
+      offline = true;
+    } else {
+      assert.deepEqual(req.postDataJSON(), {
+        kind: "wait",
+        book_code: "B1",
+        join: true,
+      });
+      waiting = [{ id: "B1", position: 2 }];
+      return route.fulfill({ status: 502, body: "Bad Gateway" });
+    }
+    return route.abort("connectionreset");
+  };
+  await page.route("**/api/v1/**", recovery);
+  books[1].available = ["COPY-17", "COPY-18"];
+  await page.goto(site + "books/B1");
+  await el(".organize").waitFor();
+  await el(".pickup .reserve").click();
+  await el("dialog[open] .primary").press("Enter");
+  await page.getByText(/Бронь №76 оформлена/).waitFor();
+  await page.getByRole("button", { name: "Отменить бронь" }).click();
+  await el("dialog[open] .primary").click();
+  const check = page.getByRole("button", { name: "Проверить статус" });
+  await check.press("Enter");
+  await check.waitFor();
+  await page.getByText(/Когда связь восстановится/).waitFor();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+    0,
+  );
+  assert.equal(writes, 2);
+  offline = false;
+  await check.click();
+  await page.getByText(/Бронь №76 отменена/).waitFor();
+  assert.equal(writes, 2);
+  books[1].available = [];
+  await page.goto(site + "books/B1");
+  await el(".organize").waitFor();
+  await el(".pickup .reserve").click();
+  await el(".pickup .reserve:has-text('Выйти из очереди')").waitFor();
+  await page.getByText("Вы в листе ожидания", { exact: true }).waitFor();
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.equal(writes, 3);
+  // A different copy or date must never confirm the attempted booking.
+  differentCopy = true;
+  books[1].available = ["COPY-17"];
+  waiting = [];
+  await page.reload();
+  await el(".organize").waitFor();
+  await el(".pickup .reserve").click();
+  await el("dialog[open] .primary").click();
+  await check.waitFor();
+  await page.getByText(/В кабинете пока нет подтверждения/).waitFor();
+  holds[0].book_code = "COPY-17";
+  holds[0].requested_due_date = "2001-01-01";
+  await check.click();
+  await check.waitFor();
+  assert.equal(writes, 4);
+  assert.equal(await page.locator(".notice").count(), 0);
+  await page.route(
+    "**/api/v1/auth/me",
+    (r) => r.fulfill({ status: 401, json: {} }),
+    { times: 1 },
+  );
+  await check.click();
+  await page.getByRole("button", { name: "Войти снова" }).waitFor();
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.equal(writes, 4);
+  await page.evaluate(() => sessionStorage.setItem("ticket", "local-test"));
+  await page.unroute("**/api/v1/**", recovery);
+  holds = [];
+  waiting = [];
+  books[1].available = ["B1"];
   loans = [
     {
       loan_id: 22,
@@ -688,7 +797,7 @@ try {
   await page.waitForURL(publicSite + "books/B0");
   assert.deepEqual(errors, []);
   console.log(
-    "OK: sharing, shelf label, shelf, 3D, offline model fallback, reservation, 409 refresh, independent drafts, session expiry, guest waitlist, pickup and direct loans",
+    "OK: sharing, shelf label, shelf, 3D, offline model fallback, reservation, 409 refresh, lost booking/cancel/waitlist responses, independent drafts, session expiry, guest waitlist, pickup and direct loans",
   );
 } finally {
   await browser.close();

@@ -1,6 +1,6 @@
 import { useRef, useEffect } from "react";
 import { X } from "lucide-react";
-import type { Reader } from "./reader";
+import { reservations, type Reader } from "./reader";
 import { ReturnCalendar } from "./ReturnCalendar";
 import { PhoneInput } from "./PhoneInput";
 import { Cover } from "./Cover";
@@ -73,17 +73,19 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
             <X aria-hidden />
           </button>
           <h2 id="modal-title" tabIndex={-1}>
-            {action.mode === "cancel"
-              ? "Отменить бронь №" + action.hold.id + "?"
-              : registering
-                ? "Регистрация"
-                : mode === "login"
-                  ? "Вход для читателей"
-                  : unavailable
-                    ? "Лист ожидания"
-                    : borrowed
-                      ? "Книга на руках"
-                      : "Бронирование"}
+            {action.mode === "verify"
+              ? "Проверка статуса"
+              : action.mode === "cancel"
+                ? "Отменить бронь №" + action.hold.id + "?"
+                : registering
+                  ? "Регистрация"
+                  : mode === "login"
+                    ? "Вход для читателей"
+                    : unavailable
+                      ? "Лист ожидания"
+                      : borrowed
+                        ? "Книга на руках"
+                        : "Бронирование"}
           </h2>
           {selected && !registering && (
             <div className="summary">
@@ -165,6 +167,24 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
               </label>
               {registering && <small id="password-help">{passwordHelp}</small>}
             </>
+          ) : action.mode === "verify" ? (
+            <>
+              <p>
+                «{action.title}» ·{" "}
+                {action.target.kind === "cancel"
+                  ? "Отмена брони №" + action.target.id
+                  : action.target.kind === "wait"
+                    ? "Лист ожидания"
+                    : "Экземпляр " + action.target.copy}
+              </p>
+              <p role="status">
+                {busy
+                  ? "Сверяем данные с библиотекой…"
+                  : reader.error
+                    ? "Не удалось обновить данные. Когда связь восстановится, проверьте статус. Повторно отправлять запрос не нужно."
+                    : "В кабинете пока нет подтверждения. Проверьте статус ещё раз через минуту."}
+              </p>
+            </>
           ) : action.mode === "cancel" ? (
             <p>
               Книга «{action.hold.title}» снова станет доступна другим
@@ -195,20 +215,35 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
           >
             {busy
               ? "Подождите…"
-              : registering
-                ? "Зарегистрироваться"
-                : mode === "login"
-                  ? "Войти"
-                  : mode === "cancel"
-                    ? "Да, отменить"
-                    : held
-                      ? "Моя бронь"
-                      : borrowed || waiting
-                        ? "Открыть кабинет"
-                        : unavailable
-                          ? "Встать в очередь"
-                          : "Подтвердить бронь"}
+              : mode === "verify"
+                ? "Проверить статус"
+                : registering
+                  ? "Зарегистрироваться"
+                  : mode === "login"
+                    ? "Войти"
+                    : mode === "cancel"
+                      ? "Да, отменить"
+                      : held
+                        ? "Моя бронь"
+                        : borrowed || waiting
+                          ? "Открыть кабинет"
+                          : unavailable
+                            ? "Встать в очередь"
+                            : "Подтвердить бронь"}
           </button>
+          {mode === "verify" && (
+            <button
+              type="button"
+              className="switch-mode"
+              disabled={busy}
+              onClick={() => {
+                close();
+                reader.go(reservations);
+              }}
+            >
+              Открыть кабинет
+            </button>
+          )}
           {authenticating && (
             <button
               type="button"
