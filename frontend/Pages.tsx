@@ -14,7 +14,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { showcase, displayedEdition } from "./showcase";
-import { Cover } from "./Cover";
+import { Cover, saveTraffic } from "./Cover";
 import { Favorite, ReserveButton } from "./Catalog";
 import { synopsis } from "./notes";
 import { bookUrl, catalog, type Book, type Reader } from "./reader";
@@ -38,22 +38,9 @@ const Model = lazy(() =>
   })),
 );
 
-function deferModel() {
-  const connection = (
-    navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }
-  ).connection;
-  return Boolean(
-    connection?.saveData ||
-    connection?.effectiveType === "slow-2g" ||
-    connection?.effectiveType === "2g",
-  );
-}
-
 function BookPreview({ book }: { book: Book }) {
   const binding = showcase(book);
-  const [mode, change] = useState(() => (deferModel() ? "manual" : "auto"));
+  const [mode, change] = useState(() => (saveTraffic() ? "manual" : "auto"));
   const slot = useRef<HTMLDivElement>(null);
   const failed = useCallback(() => change("failed"), []);
   if (!binding || !window.CSS?.supports("transform-style", "preserve-3d"))

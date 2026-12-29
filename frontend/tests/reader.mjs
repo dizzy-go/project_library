@@ -611,7 +611,13 @@ try {
   await page.reload();
   const enable = page.getByRole("button", { name: "Загрузить 3D" });
   await enable.waitFor();
+  await el(".display-cover img").waitFor();
   assert.equal(await page.locator(".publisher-print").count(), 0);
+  const more = el(".strip .cover");
+  await more.waitFor({ state: "attached" });
+  assert.equal(await more.locator("img").count(), 0);
+  await more.scrollIntoViewIfNeeded();
+  await more.locator("img").waitFor();
   assert.equal(await el(".display-cover img").getAttribute("src"), sameFront);
   await enable.press("Enter");
   await el(".turntable:focus").waitFor();

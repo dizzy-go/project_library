@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { displayedEdition } from "./showcase";
 import type { Book } from "./reader";
 
@@ -325,22 +325,54 @@ const illustrations: Record<string, number> = {
   Гроза: 4,
   Бесприданница: 4,
 };
+export function saveTraffic() {
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  return Boolean(
+    connection?.saveData ||
+    connection?.effectiveType === "slow-2g" ||
+    connection?.effectiveType === "2g",
+  );
+}
+
 type CoverProps = Readonly<{ book: Book }>;
 export function Cover({ book }: CoverProps) {
   const edition = displayedEdition(book);
   const [failed, setFailed] = useState<string>();
+  const frame = useRef<HTMLDivElement>(null);
+  const [waiting, wait] = useState(
+    () => saveTraffic() && typeof IntersectionObserver !== "undefined",
+  );
+  useEffect(() => {
+    const target = frame.current;
+    if (!waiting || !target) return;
+    // Native lazy loading may fetch several screens ahead even on slow connections.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) wait(false);
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [waiting, edition?.isbn]);
   if (edition && edition.isbn !== failed) {
     return (
-      <div className="cover printed" aria-hidden="true">
-        <img
-          src={edition.front}
-          data-isbn={edition.isbn}
-          referrerPolicy="no-referrer"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(edition.isbn)}
-        />
+      <div ref={frame} className="cover printed" aria-hidden="true">
+        {!waiting && (
+          <img
+            src={edition.front}
+            data-isbn={edition.isbn}
+            referrerPolicy="no-referrer"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(edition.isbn)}
+          />
+        )}
       </div>
     );
   }
