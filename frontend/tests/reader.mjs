@@ -654,6 +654,30 @@ try {
   await page.emulateMedia({ media: "screen" });
   await page.keyboard.press("Escape");
   await page.locator(".book-label").waitFor({ state: "detached" });
+  let release;
+  const delayed = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/v1/catalog",
+    async (route) => {
+      await delayed;
+      await route.fulfill({ status: 503, json: { message: "offline" } });
+    },
+    { times: 1 },
+  );
+  await page.goto(publicSite, { waitUntil: "domcontentloaded" });
+  await page.keyboard.press("Control+k");
+  const quick = el(".commands input");
+  await quick.fill("ibytkm");
+  await el(".commands [role=status]").waitFor();
+  assert.match(await el(".commands [role=status]").textContent(), /Загружаем/);
+  release();
+  await el(".commands [role=alert] button").click();
+  await el(".commands [role=option]").waitFor();
+  assert.equal(await quick.inputValue(), "ibytkm");
+  await quick.press("Enter");
+  await page.waitForURL(publicSite + "books/B0");
   assert.deepEqual(errors, []);
   console.log(
     "OK: sharing, shelf label, shelf, 3D, offline model fallback, reservation, 409 refresh, independent drafts, session expiry, guest waitlist, pickup and direct loans",

@@ -88,7 +88,26 @@ try {
   );
   assert.equal(new Set(cards.map((c) => c.isbn)).size, 48);
   assert.equal(cards.length, 48);
+  await page.keyboard.press("Control+k");
+  const quick = page.locator(".commands input");
+  await quick.fill("ibytkm");
+  await page.getByRole("option", { name: /Шинель/ }).waitFor();
+  await quick.fill("а");
+  await quick.press("ArrowUp");
+  const last = page.locator('.commands [aria-selected="true"]');
+  assert.match(await last.textContent(), /Показать все результаты/);
+  const total = Number((await last.textContent()).split("·")[1]);
+  await quick.press("Enter");
   const search = page.locator(".search input").first();
+  assert.equal(await search.inputValue(), "а");
+  assert.equal(await page.locator(".shelf article").count(), total);
+  await search.fill("ujujkm");
+  await page.locator(".shelf h3 a").first().waitFor();
+  assert(
+    (await page.locator(".shelf .details p").allTextContents()).some((s) =>
+      s.includes("Гоголь"),
+    ),
+  );
   for (const c of cards) {
     const record = expected.get(c.isbn);
     assert.equal(record.title, c.title);
