@@ -132,11 +132,11 @@ export async function webhook(header: string | undefined, body: unknown) {
   }
   if (cmd === "/help")
     return send(
-      "Напишите название или автора, например «Пушкин». Можно искать по коду из каталога.\n/today — что забрать и вернуть сегодня, просрочки\n/list — брони и выдачи\n/favorites — избранное на сайте\n/waiting — очередь\n/stop — отключить уведомления",
+      "Напишите название, автора или код из каталога.\n/search Пушкин — поиск книг без привязки билета\n/today — что забрать и вернуть сегодня, просрочки\n/list — брони и выдачи\n/favorites — избранное на сайте\n/waiting — очередь\n/stop — отключить уведомления",
     );
-  const search = !q && (cmd.startsWith("/search ") || !cmd.startsWith("/"));
-  if (cmd === "search" || cmd === "/search" || search) {
-    const query = search ? cmd.replace(/^\/search +/, "").trim() : "";
+  const search = !q && (!cmd.startsWith("/") || /^\/search(?:\s|$)/.test(cmd));
+  if (q?.data === "search" || search) {
+    const query = search ? cmd.replace(/^\/search/, "").trim() : "";
     if (query.length < 2 || query.length > 120)
       return send(
         "Введите от 2 до 120 символов, например «Капитанская дочка» или /search Пушкин.",

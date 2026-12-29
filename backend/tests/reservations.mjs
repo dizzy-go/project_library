@@ -364,9 +364,29 @@ await isolated(async () => {
       const start = "/start " + new URL(binding.url).searchParams.get("start");
       const msg = (text, id = 345) =>
         webhook(key, { message: { chat: { id, type: "private" }, text } });
-      await msg("/search автор ТЕСТ", 346);
-      assert.match(messages.at(-1), /Найдено книг — 1.*В наличии/s);
-      assert.ok(buttons.some((b) => b.url?.endsWith("/books/i")));
+      await msg("/help", 346);
+      for (const command of [
+        "/search",
+        "/list",
+        "/today",
+        "/favorites",
+        "/waiting",
+        "/stop",
+      ])
+        assert.ok(messages.at(-1).includes(command), command);
+      await msg("/search", 346);
+      assert.match(messages.at(-1), /от 2 до 120/);
+      for (const gap of [" ", "\n", "\t", "\u00a0"]) {
+        await msg("/search" + gap + "автор ТЕСТ", 346);
+        assert.match(messages.at(-1), /Найдено книг — 1.*В наличии/s);
+        assert.ok(
+          buttons.some(
+            (b) => b.url === "https://bibliouchet-api.vercel.app/site/books/i",
+          ),
+        );
+      }
+      await msg("/searching автор", 346);
+      assert.doesNotMatch(messages.at(-1), /Найдено книг/);
       await msg("несуществующая", 346);
       assert.match(messages.at(-1), /не нашлось/);
       await msg("/today", 346);
@@ -572,6 +592,8 @@ await isolated(async () => {
       );
       await msg("/start");
       assert.match(messages.at(-1), /Тест.*\nВернуть до/);
+      await msg("/list");
+      assert.equal(messages.at(-1), messages.at(-2));
       await pool.query(
         "insert into waiting(reader_id,book_code) values($1,'i')",
         [pair[idx].reader_id === "a" ? "b" : "a"],
