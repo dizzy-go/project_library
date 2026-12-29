@@ -124,6 +124,40 @@ await isolated(async () => {
       "j",
     );
     assert.deepEqual((await stock({ lookup: "%" })).matches, []);
+    const inventory = () => call("staff/inventory", staff);
+    await call("staff/inventory", null, undefined, 401);
+    await call("staff/inventory", a, undefined, 403);
+    await call(
+      "staff/inventory",
+      await login("inventory-admin", "admin"),
+      undefined,
+      403,
+    );
+    const stockSnapshot = await call(
+      "staff/inventory",
+      await login("inventory-head", "head"),
+    );
+    assert.ok(Date.parse(stockSnapshot.taken_at));
+    assert.deepEqual(stockSnapshot.items, [
+      {
+        book_code: "i",
+        inventory_no: null,
+        title: "Тест",
+        author: "Автор",
+        state: "free",
+      },
+      {
+        book_code: "j",
+        inventory_no: "INV-09",
+        title: "Тест",
+        author: "Автор",
+        state: "free",
+      },
+    ]);
+    assert.deepEqual((await inventory()).items, stockSnapshot.items);
+    console.log(
+      "OK: staff inventory snapshot, roles, codes and field allowlist",
+    );
     await call("reservations", a, { reader_id: "b", book_code: "i" }, 422);
     for (const days of [0, -1, 31, 1.5, "7", null])
       await call("reservations", a, { book_code: "i", days }, 422);
@@ -141,6 +175,10 @@ await isolated(async () => {
     );
     checkDuration(short, 1);
     const heldStock = await stock({ lookup: "i" });
+    assert.equal(
+      (await inventory()).items.find((b) => b.book_code === "i").state,
+      "held",
+    );
     assert.equal(heldStock.held, 1);
     assert.equal(heldStock.matches[0].state, "held");
     assert.ok(!JSON.stringify(heldStock).includes("reader_id"));
@@ -489,6 +527,10 @@ await isolated(async () => {
         "update book set status='available' where book_code='j'",
       );
       const conflict = await stock({ lookup: "j" });
+      assert.equal(
+        (await inventory()).items.find((b) => b.book_code === "j").state,
+        "conflict",
+      );
       assert.equal(conflict.matches[0].state, "conflict");
       await assert.rejects(
         write(null, "books", { status: "written_off" }, "j"),

@@ -1,7 +1,7 @@
 import { waitUntil } from "@vercel/functions";
 import { reading, reviews, change, renew, staffHistory } from "./reading.js";
 import { webhook, link, reminders } from "./bot.js";
-import { stock } from "./stock.js";
+import { inventory, stock } from "./stock.js";
 import {
   library,
   favorite,
@@ -154,6 +154,7 @@ api.post("/auth/logout", async (_, res) => {
   await logout(res.locals.id, res.locals.sid);
   res.sendStatus(204);
 });
+api.get("/staff/inventory", ops, async (_, res) => res.json(await inventory()));
 api.post("/staff/stock", ops, async (req, res) =>
   res.json(await stock(req.body)),
 );

@@ -3241,6 +3241,44 @@
         ]
       }
     },
+    "/staff/inventory": {
+      "get": {
+        "summary": "Снимок экземпляров для инвентаризации",
+        "description": "Для библиотекаря и заведующего. Состояния совпадают со сводкой /staff/stock. Сортировка по коду. Без данных читателей, выдачу и фонд не изменяет.",
+        "responses": {
+          "200": {
+            "description": "Все экземпляры на один момент времени",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["taken_at", "items"],
+                  "properties": {
+                    "taken_at": { "type": "string", "format": "date-time" },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["book_code", "inventory_no", "title", "author", "state"],
+                        "properties": {
+                          "book_code": { "type": "string" },
+                          "inventory_no": { "type": "string", "nullable": true },
+                          "title": { "type": "string" },
+                          "author": { "type": "string" },
+                          "state": { "type": "string", "enum": ["free", "held", "issued", "written_off", "conflict"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Войдите в систему" },
+          "403": { "description": "Требуется право operate" }
+        }
+      }
+    },
     "/staff/stock": {
       "post": {
         "summary": "Сверка экземпляров и спроса для сотрудников",
