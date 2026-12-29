@@ -306,6 +306,8 @@ await isolated(async () => {
       assert.match(messages.at(-1), /не нашлось/);
       await msg("/today", 346);
       assert.match(messages.at(-1), /Подключить/);
+      await msg("/favorites", 346);
+      assert.match(messages.at(-1), /Подключить/);
       await msg("/waiting", 346);
       assert.match(messages.at(-1), /Подключить/);
       await msg(start);
@@ -349,6 +351,32 @@ await isolated(async () => {
         "insert into waiting(reader_id,book_code) select $1,'p'||i from generate_series(1,6) i order by i",
         [pair[idx].reader_id],
       );
+      await msg("/favorites");
+      assert.match(messages.at(-1), /пока нет книг/);
+      await pool.query(
+        "insert into favorite(reader_id,book_code) select $1,'p'||i from generate_series(1,6) i",
+        [pair[idx].reader_id],
+      );
+      await pool.query("update book set status='on_loan' where book_code='p1'");
+      await msg("/favorites");
+      assert.match(messages.at(-1), /Избранное на сайте/);
+      assert.ok(!messages.at(-1).includes("Повесть 1"));
+      assert.ok(buttons.some((b) => b.callback_data === "favorites:5"));
+      await webhook(key, {
+        callback_query: {
+          id: "favorites",
+          data: "favorites:5",
+          message: { chat: { id: 345, type: "private" } },
+        },
+      });
+      assert.match(messages.at(-1), /Повесть 1.*заняты/);
+      assert.ok(buttons.some((b) => b.url?.endsWith("/books/p1")));
+      assert.ok(buttons.some((b) => b.callback_data === "favorites:0"));
+      await pool.query("delete from favorite where book_code like 'p%'");
+      await pool.query(
+        "update book set status='available' where book_code='p1'",
+      );
+      console.log("OK: private Telegram favorites and available-first paging");
       await msg("/waiting");
       assert.ok(buttons.some((b) => b.callback_data === "waiting:5"));
       await webhook(key, {

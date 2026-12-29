@@ -4,13 +4,13 @@ import { z } from "zod";
 import type { PoolClient } from "pg";
 import { pool, check, code, tx } from "./db.js";
 
-async function savedBooks(reader: string) {
+export async function savedBooks(reader: string) {
   const { rows } = await pool.query(
     `select min(b.book_code) as id
      from favorite f join book ref using(book_code)
      join book b on (ref.title,ref.author,ref.year,ref.udk)=(b.title,b.author,b.year,b.udk)
      where f.reader_id=$1 and b.status<>'written_off'
-     group by b.title,b.author,b.year,b.udk order by max(f.saved_at) desc`,
+     group by b.title,b.author,b.year,b.udk order by max(f.saved_at) desc,min(b.book_code)`,
     [reader],
   );
   return rows.map((r) => r.id as string);

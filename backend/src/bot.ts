@@ -1,3 +1,4 @@
+import { savedBooks } from "./library.js";
 import { freeCopy } from "./stock.js";
 import { activeQueue, waitingForReturn } from "./queue.js";
 import { randomBytes } from "node:crypto";
@@ -69,7 +70,10 @@ const menu = [
     { text: "Сроки сегодня", callback_data: "today" },
     { text: "Найти книгу", callback_data: "search" },
   ],
-  [{ text: "Открыть каталог", url: site + "catalog" }],
+  [
+    { text: "Избранное", callback_data: "favorites" },
+    { text: "Открыть каталог", url: site + "catalog" },
+  ],
 ];
 const chat = z.object({
   id: z.number().int().positive(),
@@ -128,7 +132,7 @@ export async function webhook(header: string | undefined, body: unknown) {
   }
   if (cmd === "/help")
     return send(
-      "Напишите название или автора, например «Пушкин». Можно искать по коду из каталога.\n/today — что забрать и вернуть сегодня, просрочки\n/list — брони и выдачи\n/waiting — очередь\n/stop — отключить уведомления",
+      "Напишите название или автора, например «Пушкин». Можно искать по коду из каталога.\n/today — что забрать и вернуть сегодня, просрочки\n/list — брони и выдачи\n/favorites — избранное на сайте\n/waiting — очередь\n/stop — отключить уведомления",
     );
   const search = !q && (cmd.startsWith("/search ") || !cmd.startsWith("/"));
   if (cmd === "search" || cmd === "/search" || search) {
@@ -196,21 +200,61 @@ export async function webhook(header: string | undefined, body: unknown) {
     return send("Откройте кабинет на сайте и нажмите «Подключить Telegram».", [
       [{ text: "Кабинет", url: site + "reservations" }],
     ]);
-  const more = q && /^waiting:(\d{1,6})$/.exec(cmd);
-  if (cmd === "waiting" || cmd === "/waiting" || more) {
-    const offset = more ? Number(more[1]) : 0;
-    const { rows } = await pool.query(
-      `select b.title,w.book_code,(select count(*) from ${activeQueue} x where x.book_code=w.book_code and x.id<=w.id) position,
+  const more = q && /^(waiting|favorites):(\d{1,6})$/.exec(cmd);
+  const favorites =
+    cmd === "favorites" ||
+    cmd === "/favorites" ||
+    (more && more[1] === "favorites");
+  if (cmd === "waiting" || cmd === "/waiting" || favorites || more) {
+    const offset = more ? Number(more[2]) : 0;
+    const kind = favorites ? "favorites:" : "waiting:";
+    let rows: {
+      book_code: string;
+      title: string;
+      available: boolean;
+      position?: string;
+    }[];
+    if (favorites) {
+      const ids = await savedBooks(user.reader_id);
+      const books = ids.length ? (await catalogue()).items : [];
+      const byId = new Map(books.map((b) => [b.id, b]));
+      rows = ids
+        .flatMap((id) => {
+          const book = byId.get(id);
+          return book
+            ? [
+                {
+                  book_code: id,
+                  title: book.title,
+                  available: book.available.length > 0,
+                },
+              ]
+            : [];
+        })
+        .sort((a, b) => Number(b.available) - Number(a.available))
+        .slice(offset, offset + 6);
+    } else {
+      rows = (
+        await pool.query(
+          `select b.title,w.book_code,(select count(*) from ${activeQueue} x where x.book_code=w.book_code and x.id<=w.id) position,
        exists(select from edition_copy e join book b using(book_code) left join live_hold h using(book_code)
           where e.edition=w.book_code and ${freeCopy}) available
        from waiting w join book b using(book_code) where w.reader_id=$1 order by available desc,w.id limit 6 offset $2`,
-      [user.reader_id, offset],
-    );
+          [user.reader_id, offset],
+        )
+      ).rows;
+    }
     if (!rows.length && offset)
-      return send("Очередь изменилась. Откройте лист ожидания заново.");
+      return send(
+        favorites
+          ? "Список изменился. Откройте избранное заново."
+          : "Очередь изменилась. Откройте лист ожидания заново.",
+      );
     if (!rows.length)
       return send(
-        "Лист ожидания пуст. Если все экземпляры заняты, откройте книгу в каталоге и встаньте в очередь.",
+        favorites
+          ? "В избранном пока нет книг. Войдите на сайт и нажмите сердечко в каталоге."
+          : "Лист ожидания пуст. Если все экземпляры заняты, откройте книгу в каталоге и встаньте в очередь.",
       );
     const entries = rows.slice(0, 5);
     const lines = entries.map(
@@ -221,7 +265,11 @@ export async function webhook(header: string | undefined, body: unknown) {
         ". «" +
         w.title.slice(0, 150) +
         "» — " +
-        (w.available ? "можно забронировать" : "позиция " + w.position),
+        (w.available
+          ? "можно забронировать"
+          : favorites
+            ? "все экземпляры заняты"
+            : "позиция " + w.position),
     );
     const links = entries.map((w, i) => [
       {
@@ -233,13 +281,13 @@ export async function webhook(header: string | undefined, body: unknown) {
     if (offset)
       pages.push({
         text: "← Назад",
-        callback_data: "waiting:" + Math.max(0, offset - 5),
+        callback_data: kind + Math.max(0, offset - 5),
       });
     if (rows.length > 5)
-      pages.push({ text: "Далее →", callback_data: "waiting:" + (offset + 5) });
+      pages.push({ text: "Далее →", callback_data: kind + (offset + 5) });
     return send(
       [
-        "Лист ожидания",
+        favorites ? "Избранное на сайте" : "Лист ожидания",
         ...lines,
         "Откройте книгу, чтобы проверить наличие.",
       ].join("\n"),
