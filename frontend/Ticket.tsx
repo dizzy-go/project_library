@@ -10,7 +10,7 @@ export function TicketCard({ me }: { me: Account }) {
   const [remaining, setRemaining] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
   const generation = useRef(0);
   useEffect(() => {
     if (!ticket) return;
@@ -23,13 +23,17 @@ export function TicketCard({ me }: { me: Account }) {
       );
     update();
     const id = setInterval(update, 1000);
-    return () => clearInterval(id);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, [ticket]);
   async function show() {
     ref.current?.showModal();
     setPending(true);
     setError("");
-    setCopied(false);
+    setCopy("idle");
     setTicket(undefined);
     const n = ++generation.current;
     try {
@@ -106,17 +110,25 @@ export function TicketCard({ me }: { me: Account }) {
             <button
               className="text-link"
               onClick={async () => {
+                const n = generation.current;
+                if (Date.parse(ticket.expires_at) <= Date.now()) {
+                  setRemaining(0);
+                  return;
+                }
                 try {
                   await navigator.clipboard.writeText(ticket.code);
-                  setCopied(true);
+                  if (n === generation.current) setCopy("copied");
                 } catch {
-                  setError("Код для ручного ввода — " + ticket.code);
+                  if (n === generation.current) setCopy("manual");
                 }
               }}
             >
-              {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-              {copied ? "Скопировано" : "Скопировать код"}
+              {copy === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
+              {copy === "copied" ? "Скопировано" : "Скопировать код"}
             </button>
+            {copy === "manual" && (
+              <p role="status">Код для ручного ввода — {ticket.code}</p>
+            )}
           </>
         ) : ticket ? (
           <p role="status">Срок действия кода истёк.</p>

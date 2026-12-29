@@ -657,6 +657,51 @@ try {
   await el(".link-bot a").waitFor();
   await page.clock.fastForward(601000);
   await el(".link-bot a").waitFor({ state: "detached" });
+
+  {
+    // Simulate denied and delayed clipboard access, without touching the real clipboard.
+    const ticket = page.locator(".qr-ticket");
+    const now = await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async () => {
+            if (window.delayCopy)
+              await new Promise((resolve) => (window.finishCopy = resolve));
+            throw Error("denied");
+          },
+        },
+      });
+      return Date.now();
+    });
+    let issued = 0;
+    await page.route("**/api/v1/reader/ticket", (r) =>
+      r.fulfill({
+        json: {
+          code: String(++issued).repeat(32),
+          expires_at: new Date(now + issued * 300000).toISOString(),
+        },
+      }),
+    );
+    await el(".ticket button").click();
+    const copy = ticket.getByRole("button", { name: "Скопировать код" });
+    await copy.click();
+    await ticket.getByText(/Код для ручного ввода/).waitFor();
+    await page.clock.fastForward(301000);
+    await ticket.getByText(/Срок действия кода истёк/).waitFor();
+    assert.equal(await ticket.getByText(/Код для ручного ввода/).count(), 0);
+    assert.equal(await copy.count(), 0);
+    const refreshTicket = ticket.getByRole("button", { name: "Обновить код" });
+    await refreshTicket.click();
+    await page.evaluate(() => (window.delayCopy = true));
+    await copy.click();
+    await refreshTicket.click();
+    await copy.waitFor();
+    await page.evaluate(() => window.finishCopy());
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await ticket.getByText(/Код для ручного ввода/).count(), 0);
+    assert.equal(issued, 3);
+    await page.keyboard.press("Escape");
+  }
   await page.goto(site + "catalog");
   await el(".advanced").click();
   const personal = page.getByRole("combobox", { name: "Мои книги" });
