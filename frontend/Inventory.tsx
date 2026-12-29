@@ -202,14 +202,20 @@ function CheckList({
   }, []);
   const checked = (b: Copy) => seen.has(b.book_code);
   const issue = (b: Copy) => problem(b, checked(b));
-  const q = query.toLowerCase().trim();
+  const searchInput = useRef<HTMLInputElement>(null);
+  const normalize = (text: string) => text.toLowerCase().replaceAll("ё", "е");
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  function matchesQuery(b: Copy) {
+    if (!terms.length) return true;
+    const fields = normalize(
+      [b.title, b.author, b.book_code, b.inventory_no].join(" "),
+    );
+    return terms.every((term) => fields.includes(term));
+  }
   const matches = data.items.filter(
     (b) =>
       (!state || b.state === state) &&
-      (!q ||
-        [b.title, b.author, b.book_code, b.inventory_no].some((s) =>
-          s?.toLowerCase().includes(q),
-        )) &&
+      matchesQuery(b) &&
       (!check ||
         (check === "seen"
           ? checked(b)
@@ -230,7 +236,8 @@ function CheckList({
   const problems = data.items.filter(
     (b) => issue(b) && issue(b) !== "Осталось найти",
   ).length;
-  const date = time.format(new Date(data.taken_at));
+  const snapshot = new Date(data.taken_at);
+  const date = time.format(snapshot);
   function scan(e: FormEvent) {
     e.preventDefault();
     const input = scanInput.current!;
@@ -296,7 +303,9 @@ function CheckList({
           issue(b),
         ]),
       ],
-      "bibliouchet-stock-" + data.taken_at.slice(0, 10) + ".csv",
+      "bibliouchet-stock-" +
+        snapshot.toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" }) +
+        ".csv",
     );
   }
   function print(rows: Copy[]) {
@@ -357,6 +366,7 @@ function CheckList({
       <div className="stock-filters">
         <input
           type="search"
+          ref={searchInput}
           aria-label="Поиск по фонду"
           placeholder="Книга, автор или номер"
           value={query}
@@ -396,6 +406,19 @@ function CheckList({
         </select>
       </div>
       <div className="stock-tools">
+        {(query || state || check) && (
+          <button
+            onClick={() => {
+              search("");
+              filter("");
+              result("");
+              move(0);
+              searchInput.current?.focus();
+            }}
+          >
+            Сбросить фильтры
+          </button>
+        )}
         <button onClick={save} disabled={!matches.length}>
           <Download aria-hidden />
           CSV · {matches.length}
