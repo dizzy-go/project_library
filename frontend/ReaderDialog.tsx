@@ -211,6 +211,15 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
           {formError && <p role="alert">{formError}</p>}
           <button
             className="primary"
+            aria-describedby={
+              mode === "confirm" &&
+              current &&
+              !held &&
+              !borrowed &&
+              !unavailable
+                ? "pickup-terms"
+                : undefined
+            }
             disabled={busy || (mode === "confirm" && (!current || !me))}
           >
             {busy

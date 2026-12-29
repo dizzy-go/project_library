@@ -656,13 +656,30 @@ form select {
 }
 .calendar-bottom {
   font-size: 0.875rem;
-  color: var(--muted);
+  padding-block: 4px;
   border-bottom: 1px solid var(--line);
 }
 .calendar-bottom button {
+  flex: 1 0 auto;
   min-height: 38px;
-  padding-inline: 8px;
+  padding-inline: 4px;
   color: var(--blue);
+  border-radius: 8px;
+}
+@media (max-width: 380px) {
+  .calendar-bottom {
+    gap: 2px;
+    font-size: 0.8125rem;
+  }
+  .calendar-bottom button {
+    padding-inline: 2px;
+  }
+}
+.pickup-terms {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 form .primary {
   margin-top: 24px;

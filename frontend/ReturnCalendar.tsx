@@ -121,17 +121,32 @@ export function ReturnCalendar() {
         })}
       </div>
       <div className="calendar-bottom">
-        <span>На 30 дней вперёд</span>
-        <button
-          type="button"
-          onClick={() => {
-            setCursor(today);
-            setSelected(today);
-          }}
-        >
-          Сегодня
-        </button>
+        {[0, 7, 14, 30].map((days) => {
+          const value = today + days * day;
+          const label = days ? "+" + days + " дней" : "Сегодня";
+          return (
+            <button
+              key={days}
+              type="button"
+              aria-label={label + ", " + longDate.format(value)}
+              aria-pressed={due === value}
+              onClick={() => {
+                setCursor(value);
+                setSelected(value);
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
+      <p className="pickup-terms" id="pickup-terms">
+        {due === today
+          ? "Забрать и вернуть книгу нужно сегодня. Бронь действует до конца дня (МСК)."
+          : "Заберите и верните книгу до " +
+            iso(due).split("-").reverse().join(".") +
+            " включительно (МСК)."}
+      </p>
     </section>
   );
 }
