@@ -7,11 +7,13 @@ import { downloadCSV } from "./csv";
 import {
   states,
   indexCopies,
+  scanMatches,
   printCode,
   problem,
   type Copy,
   type Snapshot,
 } from "./stockCheck";
+import { ScanList } from "./ScanList";
 import "./inventory.css";
 
 const size = 10;
@@ -236,7 +238,7 @@ function CheckList({
     input.value = "";
     input.focus();
     if (!id) return;
-    const found = /^\d{32}$/.test(id) ? [] : (index.get(id) ?? []);
+    const found = scanMatches(id, index);
     if (!found.length) {
       tell(
         "Нет в фонде. Проверьте код экземпляра. Билет и ссылка на книгу не подходят.",
@@ -344,6 +346,14 @@ function CheckList({
         {message ||
           "Сканируйте по одному экземпляру и нажимайте Enter. Поиск и фильтры меняют только список."}
       </p>
+      <ScanList
+        index={index}
+        seen={seen}
+        mark={(next) => {
+          mark(next);
+          tell("");
+        }}
+      />
       <div className="stock-filters">
         <input
           type="search"

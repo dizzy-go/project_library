@@ -67,6 +67,28 @@
 .stock-scan {
   grid-template-columns: minmax(0, 1fr) auto;
 }
+.scan-list summary {
+  display: list-item;
+  color: var(--blue);
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 10px;
+}
+.scan-list textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 10px;
+  resize: vertical;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.scan-list [role="status"]:not(:empty) {
+  margin-block: 10px;
+}
 .stock-filters {
   grid-template-columns: 1.5fr 1fr 1fr;
   margin-top: 20px;

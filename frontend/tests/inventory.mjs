@@ -105,6 +105,38 @@ try {
   );
   await button("Этикетки страницы · 2").click();
   assert.equal(await page.evaluate(() => window.printed), 2);
+  await panel.locator(".scan-list summary").click();
+  const field = panel.locator(".scan-list textarea");
+  await field.fill("B6\n".repeat(501));
+  await button("Проверить список").click();
+  await panel.getByText(/Вставьте от 1 до 500/).waitFor();
+  await field.fill(
+    [
+      "INV-A",
+      "B4",
+      "B4",
+      "B13",
+      "B2",
+      "unknown",
+      "9".repeat(32),
+      "https://library.test/site/books/B13",
+    ].join("\n"),
+  );
+  await button("Проверить список").click();
+  const summary = await panel.locator(".scan-list [role=status]").innerText();
+  assert.match(summary, /Новых отметок · 2. Повторных · 2/);
+  assert.match(summary, /Строки · 6, 7, 8/);
+  assert.match(summary, /Строки · 5/);
+  assert.equal(await panel.locator("input:checked").count(), 2);
+  await field.fill("B4\nB13");
+  assert.equal(await panel.locator(".scan-list .primary").count(), 0);
+  await button("Проверить список").click();
+  await button("Отметить найденные · 2").click();
+  await button("CSV · 4").waitFor();
+  assert.equal(await field.inputValue(), "");
+  await button("Отменить последний список").click();
+  await button("CSV · 2").waitFor();
+  await panel.locator(".scan-list summary").click();
   await page.keyboard.press("Escape");
   await button("Закрыть и удалить").click();
   await panel.waitFor({ state: "detached" });

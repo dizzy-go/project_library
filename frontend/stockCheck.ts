@@ -25,12 +25,17 @@ export function indexCopies(items: Copy[]) {
   return index;
 }
 
+// Reader tickets and public links are never physical copy scans.
+export function scanMatches(id: string, index: Map<string, Copy[]>) {
+  if (id.length > 64 || /^\d{32}$|^https?:\/\//i.test(id)) return [];
+  return index.get(id) ?? [];
+}
+
 export function printCode(item: Copy, index: Map<string, Copy[]>) {
   return [item.inventory_no, item.book_code].find(
     (id) =>
       id &&
-      index.get(id)?.length === 1 &&
-      !/^\d{32}$/.test(id) &&
+      scanMatches(id, index).length === 1 &&
       /^[\p{L}\d][\p{L}\d._ /-]{0,63}$/u.test(id),
   );
 }
