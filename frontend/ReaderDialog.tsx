@@ -13,6 +13,7 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
     me,
     busy,
     action,
+    changedHold,
     open,
     submit,
     current,
@@ -21,7 +22,7 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
     reserved,
   } = reader;
   const dialog = useRef<HTMLDialogElement>(null);
-  const mode = action?.mode;
+  const mode = changedHold ? "changed" : action?.mode;
   const registering = mode === "register";
   const authenticating = registering || mode === "login";
   const close = () => open(null);
@@ -73,19 +74,21 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
             <X aria-hidden />
           </button>
           <h2 id="modal-title" tabIndex={-1}>
-            {action.mode === "verify"
-              ? "Проверка статуса"
-              : action.mode === "cancel"
-                ? "Отменить бронь №" + action.hold.id + "?"
-                : registering
-                  ? "Регистрация"
-                  : mode === "login"
-                    ? "Вход для читателей"
-                    : unavailable
-                      ? "Лист ожидания"
-                      : borrowed
-                        ? "Книга на руках"
-                        : "Бронирование"}
+            {changedHold
+              ? "Бронь №" + changedHold.id
+              : action.mode === "verify"
+                ? "Проверка статуса"
+                : action.mode === "cancel"
+                  ? "Отменить бронь №" + action.hold.id + "?"
+                  : registering
+                    ? "Регистрация"
+                    : mode === "login"
+                      ? "Вход для читателей"
+                      : unavailable
+                        ? "Лист ожидания"
+                        : borrowed
+                          ? "Книга на руках"
+                          : "Бронирование"}
           </h2>
           {selected && !registering && (
             <div className="summary">
@@ -167,6 +170,17 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
               </label>
               {registering && <small id="password-help">{passwordHelp}</small>}
             </>
+          ) : changedHold ? (
+            <p role="status">
+              «{changedHold.title}».{" "}
+              {changedHold.state === "issued"
+                ? "Книга уже выдана. Срок возврата указан в кабинете."
+                : changedHold.state === "expired"
+                  ? "Срок брони истёк."
+                  : changedHold.state === "returned"
+                    ? "Книга уже возвращена."
+                    : "Бронь уже отменена."}
+            </p>
           ) : action.mode === "verify" ? (
             <>
               <p>
@@ -208,7 +222,7 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
           ) : (
             <ReturnCalendar />
           )}
-          {formError && <p role="alert">{formError}</p>}
+          {!changedHold && formError && <p role="alert">{formError}</p>}
           <button
             className="primary"
             aria-describedby={
@@ -224,21 +238,23 @@ export function ReaderDialog({ reader }: ReaderDialogProps) {
           >
             {busy
               ? "Подождите…"
-              : mode === "verify"
-                ? "Проверить статус"
-                : registering
-                  ? "Зарегистрироваться"
-                  : mode === "login"
-                    ? "Войти"
-                    : mode === "cancel"
-                      ? "Да, отменить"
-                      : held
-                        ? "Моя бронь"
-                        : borrowed || waiting
-                          ? "Открыть кабинет"
-                          : unavailable
-                            ? "Встать в очередь"
-                            : "Подтвердить бронь"}
+              : changedHold
+                ? "Понятно"
+                : mode === "verify"
+                  ? "Проверить статус"
+                  : registering
+                    ? "Зарегистрироваться"
+                    : mode === "login"
+                      ? "Войти"
+                      : mode === "cancel"
+                        ? "Да, отменить"
+                        : held
+                          ? "Моя бронь"
+                          : borrowed || waiting
+                            ? "Открыть кабинет"
+                            : unavailable
+                              ? "Встать в очередь"
+                              : "Подтвердить бронь"}
           </button>
           {mode === "verify" && (
             <button

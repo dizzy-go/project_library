@@ -213,6 +213,7 @@ export function useReader() {
     body: Record<string, unknown>,
     path = "reader/reading",
     ok = "Сохранено",
+    reconcile?: (library: MyLibrary) => string | undefined,
   ) {
     if (changing.current) return false;
     const session = sessionStorage.getItem(ticketKey);
@@ -231,10 +232,16 @@ export function useReader() {
       if (uncertain(e) || (e instanceof RequestError && e.status === 409)) {
         const updated = await refresh();
         if (session !== sessionStorage.getItem(ticketKey)) return false;
+        const confirmed = updated && reconcile?.(updated);
+        if (confirmed) {
+          tell(confirmed);
+          return true;
+        }
         if (
           body.kind === "wait" &&
-          updated &&
-          updated.waiting.some((w) => w.id === body.book_code) === body.join
+          updated?.reading &&
+          updated.reading.waiting.some((w) => w.id === body.book_code) ===
+            body.join
         ) {
           tell(ok);
           return true;
@@ -426,7 +433,7 @@ export function useReader() {
       if (n !== version.current) return;
       setBooks(catalog.items);
       const token = sessionStorage.getItem(ticketKey);
-      let updated: Reading | undefined;
+      let updated: MyLibrary | undefined;
       if (token) {
         const user = await request<Account>(
           "auth/me",
@@ -448,8 +455,8 @@ export function useReader() {
         setMe(user);
         setHolds(data.items);
         setLoans(library.loans);
-        updated = library.reading;
-        profile(updated ?? initial);
+        updated = library;
+        profile(library.reading ?? initial);
         if (rev === revision.current && !pendingSave.current)
           setSaved(library.favorites);
       }
@@ -591,9 +598,28 @@ export function useReader() {
     navigate(reservations);
     if (target.kind === "wait") tell("Вы в листе ожидания");
   }, [busy, action, me, holds, reading.waiting]);
+  const cancelId =
+    action?.mode === "cancel"
+      ? action.hold.id
+      : action?.mode === "verify" && action.target.kind === "cancel"
+        ? action.target.id
+        : undefined;
+  const changedHold =
+    cancelId === undefined
+      ? undefined
+      : holds?.find(
+          (h) =>
+            h.id === cancelId &&
+            h.state !== "held" &&
+            !(action?.mode === "verify" && h.state === "cancelled"),
+        );
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !action) return;
+    if (changedHold) {
+      open(null);
+      return;
+    }
     setBusy(true);
     setFormError("");
     setNotice(null);
@@ -739,6 +765,7 @@ export function useReader() {
     formError,
     notice,
     action,
+    changedHold,
     current,
     selected,
     open,

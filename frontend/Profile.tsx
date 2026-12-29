@@ -31,6 +31,14 @@ export function Renew({ reader, loan }: { reader: Reader; loan?: Loan }) {
           {},
           "reader/loans/" + loan.loan_id + "/renew",
           "Срок продлён на 7 дней",
+          ({ loans }) => {
+            const current = loans.find((l) => l.loan_id === loan.loan_id);
+            if (current?.renewed && !current.return_date)
+              return (
+                "Срок уже продлён до " +
+                current.due_date.slice(0, 10).split("-").reverse().join(".")
+              );
+          },
         )
       }
     >

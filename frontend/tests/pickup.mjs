@@ -44,11 +44,13 @@ await isolated(async () => {
     page.setDefaultTimeout(9000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.route("**/*", (route) =>
-      new URL(route.request().url()).origin === origin
-        ? route.continue()
-        : route.abort(),
-    );
+    await page
+      .context()
+      .route("**/*", (route) =>
+        new URL(route.request().url()).origin === origin
+          ? route.continue()
+          : route.abort(),
+      );
     await page.goto(origin + "/site/catalog");
     await page.getByLabel("Поиск по каталогу").fill("Шинель");
     await page.locator(".shelf h3 a").press("Enter");
@@ -119,6 +121,20 @@ await isolated(async () => {
     const { token } = await post("auth/login", { login: "staff", password });
     const owner = await post("staff/scan", { ticket }, token);
     assert.equal(owner.reader_id, hold.reader_id);
+    // A duplicated tab inherits this synthetic session and opens the cancel dialog.
+    const opened = page.waitForEvent("popup");
+    await page.evaluate(() => {
+      window.open("/site/reservations", "_blank");
+    });
+    const second = await opened;
+    second.setDefaultTimeout(7500);
+    second.on("pageerror", (e) => errors.push(e.message));
+    let cancels = 0;
+    second.on("request", (r) => {
+      if (r.url().endsWith("/cancel")) cancels++;
+    });
+    await second.getByRole("button", { name: "Отменить бронь" }).click();
+    await second.getByRole("button", { name: "Да, отменить" }).waitFor();
     const loan = await post(
       "reservations/" + hold.id + "/issue",
       { ticket },
@@ -132,13 +148,73 @@ await isolated(async () => {
     const catalog = async () =>
       (await (await fetch(api + "catalog")).json()).items[0].available;
     assert.deepEqual(await catalog(), ["A2"]);
+    await second.bringToFront();
+    await second.evaluate(() => window.dispatchEvent(new Event("online")));
+    await second.locator(".row").getByText("На руках").waitFor();
+    const stale = second.locator("dialog[open]");
+    await stale.getByText(/Книга уже выдана/).waitFor();
+    await stale.getByRole("button", { name: "Понятно" }).press("Enter");
+    await stale.waitFor({ state: "detached" });
+    assert.equal(cancels, 0);
+
+    const tabs = [page, second];
+    const renew = (t) => t.getByRole("button", { name: "Продлить на 7 дней" });
+    const results = tabs.map((t) =>
+      t.waitForResponse((r) => r.url().endsWith("/renew")),
+    );
+    await Promise.all(tabs.map((t) => renew(t).click()));
+    const statuses = (await Promise.all(results)).map((r) => r.status());
+    assert.deepEqual([...statuses].sort(), [200, 409]);
+    const extended = new Date(Date.parse(selected) + 7 * 86400000)
+      .toISOString()
+      .slice(0, 10)
+      .split("-")
+      .reverse()
+      .join(".");
+    await tabs[statuses.indexOf(409)]
+      .getByText("Срок уже продлён до " + extended)
+      .waitFor();
+    for (const tab of tabs) {
+      await tab.locator(".row").getByText("Срок продлён").waitFor();
+      await tab.getByText("Верните до " + extended).waitFor();
+      assert.equal(await renew(tab).count(), 0);
+    }
     await post("loans/" + loan.loan_id + "/return", {}, token);
     await refresh.click();
     await page.getByText("Нет активных броней и выдач").waitFor();
     assert.deepEqual(await catalog(), ["A1", "A2"]);
+    // Cancel a new reservation in one tab while its confirmation is open in both.
+    await page.goto(origin + "/site/books/A1");
+    await page.locator(".organize").waitFor();
+    await page.locator(".pickup .reserve").click();
+    await modal.getByRole("button", { name: "+7 дней" }).click();
+    await modal.getByRole("button", { name: "Подтвердить бронь" }).click();
+    await page.locator(".notice").waitFor();
+    await second.reload();
+    for (const tab of tabs) {
+      await tab.getByRole("button", { name: "Отменить бронь" }).click();
+    }
+    await modal.getByRole("button", { name: "Да, отменить" }).click();
+    await page.getByText(/Бронь №\d+ отменена/).waitFor();
+    await second.bringToFront();
+    await second.evaluate(() => window.dispatchEvent(new Event("online")));
+    await stale.getByText(/Бронь уже отменена/).waitFor();
+    await stale.getByRole("button", { name: "Понятно" }).press("Enter");
+    assert.equal(cancels, 0);
+    const logout = page.waitForResponse((r) => r.url() === api + "auth/logout");
+    await page.getByRole("button", { name: "Выйти", exact: true }).click();
+    await logout;
+    await page.waitForURL(origin + "/site/catalog");
+    await second.bringToFront();
+    await second.evaluate(() => window.dispatchEvent(new Event("online")));
+    await second.getByRole("button", { name: "Войти снова" }).waitFor();
+    assert.equal(
+      await second.locator(".ticket, .row, dialog[open]").count(),
+      0,
+    );
     assert.deepEqual(errors, []);
     console.log(
-      "OK local PostgreSQL: catalog, registration, Moscow dates, booking A1, QR scan, issue, return, A2 untouched",
+      "OK local PostgreSQL: catalog, registration, Moscow dates, booking A1, QR scan, issue, return, A2 untouched, two-tab renew/cancel/logout",
     );
   } finally {
     await browser?.close();
