@@ -351,6 +351,23 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
       ?.filter((b) => b.author === book.author && b.id !== book.id)
       .slice(0, 5) ?? [];
   const available = book.available.length;
+  const alternatives =
+    available || reader.borrowed(book) || reader.reserved(book)
+      ? []
+      : recommend(
+          (books ?? []).filter(
+            (b) =>
+              b.id !== book.id &&
+              !reader.reserved(b) &&
+              !reader.borrowed(b) &&
+              !reader.reading.shelves.some(
+                (s) => s.id === b.id && s.shelf === "done",
+              ) &&
+              !reader.loans.some((l) => l.edition === b.id && l.return_date),
+          ),
+          [book],
+        );
+  const suggestions = alternatives.length ? alternatives : related;
   return (
     <>
       <div className="wrap">
@@ -433,7 +450,11 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
           reader={reader}
         />
       </div>
-      <ReadingList key={book.id} books={related} title="Ещё у автора" />
+      <ReadingList
+        key={book.id}
+        books={suggestions}
+        title={alternatives.length ? "Можно взять сейчас" : "Ещё у автора"}
+      />
     </>
   );
 }

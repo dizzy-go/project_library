@@ -1,3 +1,4 @@
+import { shelves } from "./Shelves";
 import { showcase } from "./showcase";
 import { matches } from "./Search";
 import { genre } from "./books";
@@ -103,6 +104,7 @@ export function Catalog({ reader }: CatalogProps) {
     change({
       query: "",
       view: "",
+      personal: "",
       stock: false,
       favorites: false,
       genre: "",
@@ -129,7 +131,26 @@ export function Catalog({ reader }: CatalogProps) {
       options: ["Твёрдый переплёт", "Мягкая обложка"],
     },
   };
-  const advanced = Object.keys(fields) as (keyof typeof fields)[];
+  const personal = {
+    label: "Мои книги",
+    options: [...Object.values(shelves), "В очереди", "В брони", "На руках"],
+  };
+  const choices = { ...fields, personal };
+  const advanced = (Object.keys(choices) as (keyof typeof choices)[]).filter(
+    (k) => k !== "personal" || reader.me,
+  );
+  function inLibrary(b: Book) {
+    if (!reader.me || !finder.personal) return true;
+    if (finder.personal === "На руках") return Boolean(reader.borrowed(b));
+    if (finder.personal === "В брони") return reader.reserved(b);
+    if (finder.personal === "В очереди")
+      return reader.reading.waiting.some((w) => w.id === b.id);
+    return reader.reading.shelves.some(
+      (s) =>
+        s.id === b.id &&
+        shelves[s.shelf as keyof typeof shelves] === finder.personal,
+    );
+  }
   const count = advanced.filter((k) => finder[k]).length;
   const [sort, setSort] = useState("catalog");
   const search = useRef<HTMLInputElement>(null);
@@ -144,6 +165,7 @@ export function Catalog({ reader }: CatalogProps) {
       (!finder.author || b.author === finder.author) &&
       (!finder.year || String(b.year) === finder.year) &&
       (!finder.favorites || reader.favorites.includes(b.id)) &&
+      inLibrary(b) &&
       matches(b, term),
   );
   if (sort === "rating")
@@ -249,12 +271,12 @@ export function Catalog({ reader }: CatalogProps) {
           {advanced.map((k) => (
             <select
               key={k}
-              aria-label={fields[k].label}
+              aria-label={choices[k].label}
               value={finder[k]}
               onChange={(e) => change({ [k]: e.target.value })}
             >
-              <option value="">{fields[k].label}</option>
-              {fields[k].options.map((x) => (
+              <option value="">{choices[k].label}</option>
+              {choices[k].options.map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </select>

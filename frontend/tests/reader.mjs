@@ -159,7 +159,7 @@ try {
             shelves: books.map((b) => ({
               id: b.id,
               progress: 15,
-              shelf: "reading",
+              shelf: b.id === "B2" ? "done" : "reading",
             })),
             telegram: true,
             goal: 12,
@@ -202,6 +202,10 @@ try {
   await page.keyboard.press("Home");
   await el(".shelf-feature").click();
   await el(".turntable").waitFor();
+  await page
+    .getByRole("region", { name: "Можно взять сейчас" })
+    .getByText("Ревизор")
+    .waitFor();
   assert.equal(catalog, 1);
   assert.match(await el(".binding-caption").innerText(), /112 × 165 × 4 мм/);
   assert.equal(await page.locator(".publisher-print").count(), 3);
@@ -227,6 +231,13 @@ try {
   await page.evaluate(() => sessionStorage.setItem("ticket", "local-test"));
   await page.reload();
   await el(".organize").waitFor();
+  assert.equal(
+    await page
+      .getByRole("region", { name: "Можно взять сейчас" })
+      .getByText("Мёртвые души")
+      .count(),
+    0,
+  );
   await el(".pickup .reserve").click();
   await page
     .getByRole("button", { name: "Забронировать", exact: true })
@@ -365,6 +376,7 @@ try {
     {
       ...loans[0],
       id: 501,
+      title: books[0].title,
       state: "held",
       expires_at: "2099-01-31T21:00:00Z",
       requested_due_date: "2099-01-31",
@@ -399,8 +411,28 @@ try {
   await el(".link-bot a").waitFor();
   await page.clock.fastForward(601000);
   await el(".link-bot a").waitFor({ state: "detached" });
+  await page.goto(site + "catalog");
+  await el(".advanced").click();
+  const personal = page.getByRole("combobox", { name: "Мои книги" });
+  await personal.selectOption({ label: "В брони" });
+  assert.equal(await page.locator(".shelf article").count(), 1);
+  await el(".shelf h3 a:has-text('Шинель')").waitFor();
+  await personal.selectOption({ label: "Прочитано" });
+  assert.equal(await page.locator(".shelf article").count(), 1);
+  await el(".shelf h3 a:has-text('Мёртвые души')").waitFor();
+  await personal.selectOption({ label: "Читаю" });
+  assert.equal(await page.locator(".shelf article").count(), 2);
+  await el(".advanced").click();
+  await el(".active-filters button:has-text('Читаю')").click();
+  assert.equal(await page.locator(".shelf article").count(), 3);
+  await el(".advanced").click();
+  await personal.selectOption({ label: "В очереди" });
+  assert.equal(await page.locator(".shelf article").count(), 0);
+  await el("#extra-filters button").click();
+  assert.equal(await page.locator(".shelf article").count(), 3);
   await page.evaluate(() => sessionStorage.clear());
   await page.goto(site + "catalog");
+  assert.equal(await page.getByLabel("Мои книги").count(), 0);
   await el(".search input").fill("ISBN 9785699941681");
   await el(".shelf h3 a").waitFor();
   assert.equal(await page.locator(".shelf article").count(), 1);

@@ -225,6 +225,7 @@ export function useReader() {
     author: "",
     year: "",
     view: "",
+    personal: "",
     stock: false,
     favorites: false,
   });
@@ -235,6 +236,7 @@ export function useReader() {
       author: "",
       year: "",
       view: "",
+      personal: "",
       stock: false,
       favorites: false,
       ...filter,
@@ -309,6 +311,7 @@ export function useReader() {
     pendingSave.current = false;
     setSaving(false);
     setSaved([]);
+    setFinder((prev) => ({ ...prev, personal: "" }));
     setLoans([]);
     profile(initial);
     setRecent([]);
