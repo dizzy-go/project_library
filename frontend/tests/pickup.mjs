@@ -183,9 +183,36 @@ await isolated(async () => {
     await refresh.click();
     await page.getByText("Нет активных броней и выдач").waitFor();
     assert.deepEqual(await catalog(), ["A1", "A2"]);
-    // Cancel a new reservation in one tab while its confirmation is open in both.
     await page.goto(origin + "/site/books/A1");
     await page.locator(".organize").waitFor();
+
+    // Drop the reply after a real local write, then drop a request before it reaches the server.
+    let favoritePosts = 0;
+    const favoritePath = api + "reader/favorites";
+    await page.route(favoritePath, async (route) => {
+      favoritePosts++;
+      if (favoritePosts !== 2) {
+        const response = await route.fetch({ maxRetries: 0 });
+        assert.equal(response.status(), 200);
+      }
+      await route.abort("connectionreset");
+    });
+    const favorite = page.locator(".book-info .favorite");
+    await favorite.click();
+    await page
+      .locator(".book-info .favorite[aria-pressed=true]:enabled")
+      .waitFor();
+    await favorite.click();
+    await page.getByText(/Изменение не подтверждено/).waitFor();
+    assert.equal(await favorite.getAttribute("aria-pressed"), "true");
+    await favorite.click();
+    await page
+      .locator(".book-info .favorite[aria-pressed=false]:enabled")
+      .waitFor();
+    assert.equal(favoritePosts, 3);
+    await page.unroute(favoritePath);
+
+    // Cancel a new reservation in one tab while its confirmation is open in both.
     await page.locator(".pickup .reserve").click();
     await modal.getByRole("button", { name: "+7 дней" }).click();
     await modal.getByRole("button", { name: "Подтвердить бронь" }).click();
@@ -214,7 +241,7 @@ await isolated(async () => {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "OK local PostgreSQL: catalog, registration, Moscow dates, booking A1, QR scan, issue, return, A2 untouched, two-tab renew/cancel/logout",
+      "OK local PostgreSQL: catalog, registration, Moscow dates, booking A1, QR scan, issue, return, A2 untouched, two-tab renew/cancel/logout, lost favorite responses",
     );
   } finally {
     await browser?.close();

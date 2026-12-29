@@ -82,6 +82,13 @@ try {
   const author = p.getByLabel("Все авторы");
   const sort = p.getByLabel("Сортировка");
   await rows.first().waitFor();
+  await p.evaluate(() =>
+    localStorage.setItem(
+      "bibliouchet:guest-favorites",
+      JSON.stringify(["B4", "B5"]),
+    ),
+  );
+  await p.reload();
   const second = await context.newPage();
   second.on("pageerror", (e) => errors.push(e.message));
   await second.goto(site + "catalog");
@@ -91,12 +98,21 @@ try {
       .filter({ hasText: "Сборник " + id })
       .locator(".favorite");
   const liked = (tab) => tab.locator(".shelf .favorite[aria-pressed=true]");
+  await liked(second).nth(1).waitFor();
+  await liked(p).nth(1).waitFor();
+  await Promise.all([heart(p, "04").click(), heart(second, "05").click()]);
+  for (const tab of [p, second])
+    await liked(tab).first().waitFor({ state: "detached" });
+  await second.reload();
   await heart(second, "01").waitFor();
+  assert.equal(await liked(second).count(), 0);
   await Promise.all([heart(p, "00").click(), heart(second, "01").click()]);
   for (const tab of [p, second]) {
     await liked(tab).nth(1).waitFor();
     assert.equal(await liked(tab).count(), 2);
   }
+  await second.reload();
+  await liked(second).nth(1).waitFor();
   await heart(p, "01").press("Enter");
   await second
     .locator(
@@ -243,8 +259,10 @@ try {
     )
     .waitFor();
   assert.equal(
-    await p.evaluate(() => localStorage.getItem("bibliouchet:guest-favorites")),
-    "[]",
+    await p.evaluate(() =>
+      localStorage.getItem("bibliouchet:guest-favorites:B0"),
+    ),
+    null,
   );
   assert.deepEqual(errors, []);
   console.log(

@@ -69,6 +69,25 @@ const initial: Reading = {
 };
 type MyLibrary = { reading: Reading; favorites: string[]; loans: Loan[] };
 const guestKey = "bibliouchet:guest-favorites";
+const guestPrefix = guestKey + ":";
+// Keep the original guest list readable. Independent per-book keys avoid
+// replacing another tab's changes when storage events arrive out of order.
+function guestFavorites() {
+  const ids = new Set(localList(guestKey));
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(guestPrefix)) continue;
+      const id = key.slice(guestPrefix.length);
+      const flag = localStorage.getItem(key);
+      if (flag === "1") ids.add(id);
+      if (flag === "0") ids.delete(id);
+    }
+  } catch {
+    // Storage is optional for guests.
+  }
+  return [...ids];
+}
 export type Account = {
   login: string;
   reader_id: string;
@@ -260,7 +279,7 @@ export function useReader() {
     return () => clearTimeout(t);
   }, [feedback]);
   const [loans, setLoans] = useState<Loan[]>([]);
-  const [guest, setGuest] = useState(() => localList(guestKey));
+  const [guest, setGuest] = useState(guestFavorites);
   const [saved, setSaved] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const pendingSave = useRef(false);
@@ -310,10 +329,12 @@ export function useReader() {
     function syncLocal(event: StorageEvent) {
       if (event.storageArea !== localStorage) return;
       if (
-        (event.key === guestKey || event.key === null) &&
+        (event.key === guestKey ||
+          event.key === null ||
+          event.key.startsWith(guestPrefix)) &&
         !guestInMemory.current
       )
-        setGuest(localList(guestKey));
+        setGuest(guestFavorites());
       if (!restoringAccount && (event.key === recentKey || event.key === null))
         setRecent(localList(recentKey));
     }
@@ -345,24 +366,24 @@ export function useReader() {
     if (pendingSave.current || restoringAccount) return;
     const add = !favorites.includes(book.id);
     if (!me) {
-      const change = () => {
-        if (sessionStorage.getItem(ticketKey)) return;
-        const latest = guestInMemory.current ? guest : localList(guestKey);
-        const rest = latest.filter((id) => id !== book.id);
-        const ids = add ? [book.id, ...rest] : rest;
-        guestInMemory.current = !saveList(guestKey, ids);
-        setGuest(ids);
-      };
-      // Serialize read-modify-write across tabs. Keep the local fallback for restricted storage.
+      if (sessionStorage.getItem(ticketKey)) return;
+      const key = guestPrefix + book.id;
       try {
-        if (navigator.locks)
-          return await navigator.locks.request(guestKey, change);
+        if (add) localStorage.setItem(key, "1");
+        else if (localList(guestKey).includes(book.id))
+          localStorage.setItem(key, "0");
+        else localStorage.removeItem(key);
       } catch {
-        // Private browsing can deny access to the lock manager.
+        guestInMemory.current = true;
       }
-      change();
+      setGuest((previous) => {
+        const rest = previous.filter((id) => id !== book.id);
+        return add ? [book.id, ...rest] : rest;
+      });
       return;
     }
+    const session = sessionStorage.getItem(ticketKey);
+    if (!session) return;
     const rev = ++revision.current;
     pendingSave.current = true;
     setSaving(true);
@@ -373,10 +394,33 @@ export function useReader() {
       });
       if (rev === revision.current) setSaved(data.favorites);
     } catch (e) {
-      if (rev === revision.current) {
-        setError(message(e));
-        if (!sessionStorage.getItem(ticketKey)) clearAccount();
+      if (rev !== revision.current) return;
+      if (uncertain(e)) {
+        // A lost response can follow a committed save. Read once, never replay the write.
+        const latest = await request<Pick<MyLibrary, "favorites">>(
+          "reader/library",
+          undefined,
+          session,
+          true,
+        ).catch(() => undefined);
+        if (
+          rev !== revision.current ||
+          session !== sessionStorage.getItem(ticketKey)
+        )
+          return;
+        if (latest) {
+          setSaved(latest.favorites);
+          tell(
+            latest.favorites.includes(book.id) !== add
+              ? "Изменение не подтверждено. Показано текущее избранное."
+              : add
+                ? "Книга в избранном"
+                : "Книга убрана из избранного",
+          );
+          return;
+        }
       }
+      setError(message(e));
     } finally {
       if (rev === revision.current) {
         revision.current++;
