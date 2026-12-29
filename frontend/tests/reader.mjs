@@ -301,7 +301,12 @@ try {
   loans[0].title =
     "Проверка, заголовок; " + "Книга ".repeat(15) + "\nEND:VEVENT";
   loans.push(
-    { ...loans[0], loan_id: 23, return_date: "2026-01-02" },
+    {
+      ...loans[0],
+      title: '=Формула; "Книга"',
+      loan_id: 23,
+      return_date: "2026-01-02",
+    },
     { ...loans[0], loan_id: 24, due_date: "2001-01-01" },
   );
   await page.reload();
@@ -328,6 +333,20 @@ try {
   assert.ok(!calendar.includes("Тест чтения"));
   await download.delete();
   await page.getByRole("button", { name: /История выдач/ }).click();
+  await el(".return-chart summary").click();
+  await page.getByRole("button", { name: "Янв 2026, возвратов 1" }).click();
+  assert.equal(await page.locator(".row").count(), 1);
+  const eventCSV = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Скачать CSV · 1", exact: true })
+    .click();
+  const csvFile = await eventCSV;
+  const csvText = await readFile(await csvFile.path(), "utf8");
+  assert.ok(csvText.includes(`"'=Формула; ""Книга"""`));
+  assert.ok(!csvText.includes("Тест чтения"));
+  assert.equal(csvText.trim().split("\r\n").length, 2);
+  await csvFile.delete();
+  await page.getByRole("button", { name: /Возвраты за 01.2026/ }).click();
   await el(".record-filters input").fill("02.01.2026 ГОГОЛЬ");
   assert.equal(await page.locator(".row").count(), 1);
   await el(".record-filters select").selectOption({ label: "Просрочена" });
@@ -354,12 +373,30 @@ try {
     ...Array.from({ length: 20 }, (_, i) => ({
       ...loans[1],
       loan_id: 100 + i,
+      issue_date: "2025-11-03",
+      due_date: "2025-12-15",
+      return_date: i === 0 ? "2025-12-16" : "2025-12-15",
     })),
   );
   await page.reload();
   await page.getByRole("button", { name: /История выдач/ }).click();
   await page.getByRole("button", { name: /Показать ещё/ }).waitFor();
   assert.equal(await page.locator(".row").count(), 20);
+  const allCSV = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Скачать CSV · 23" }).click();
+  const allFile = await allCSV;
+  assert.equal(
+    (await readFile(await allFile.path(), "utf8")).trim().split("\r\n").length,
+    24,
+  );
+  await allFile.delete();
+  await el(".return-chart summary").click();
+  await page.getByLabel("Год возврата").selectOption("2025");
+  await page.getByText("В срок — 19 из 20").waitFor();
+  await page.getByRole("button", { name: "Дек 2025, возвратов 20" }).click();
+  await page.getByRole("button", { name: "Скачать CSV · 20" }).waitFor();
+  await page.getByLabel("Год возврата").selectOption("2026");
+  await page.getByRole("button", { name: "Скачать CSV · 23" }).waitFor();
   await page.getByRole("button", { name: /Показать ещё/ }).click();
   assert.equal(await page.locator(".row").count(), 23);
   await page.getByRole("button", { name: /Архив · 3/ }).click();

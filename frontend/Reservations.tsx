@@ -1,3 +1,4 @@
+import { ReturnChart, loanStatus, saveHistory } from "./History";
 import { useEffect, useState } from "react";
 import { pickupDeadline, saveDeadlines } from "./deadlines";
 import { Profile, Renew } from "./Profile";
@@ -46,8 +47,10 @@ export function Reservations({ reader }: ReservationsProps) {
   const [tab, setTab] = useState("Активные");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
+  const [month, setMonth] = useState("");
   const [limit, setLimit] = useState(20);
   function reset() {
+    setMonth("");
     setQuery("");
     setStatus("");
     setLimit(20);
@@ -103,12 +106,9 @@ export function Reservations({ reader }: ReservationsProps) {
       : [];
   const visibleLoans = history
     ? reader.loans.filter((l) => {
-        const state = l.return_date
-          ? "Возвращена"
-          : l.due_date.slice(0, 10) < daily
-            ? "Просрочена"
-            : "На руках";
+        const state = loanStatus(l, daily);
         return (
+          (!month || l.return_date?.startsWith(month)) &&
           (!status || status === state) &&
           matches(
             l.title,
@@ -125,7 +125,7 @@ export function Reservations({ reader }: ReservationsProps) {
       ? direct
       : [];
   const found = entries.length + visibleLoans.length;
-  const filtering = Boolean(total && (query || status));
+  const filtering = Boolean(total && (query || status || month));
   const tabs = [
     ["Активные", active.length + direct.length],
     ["Избранное", saved.length],
@@ -236,6 +236,21 @@ export function Reservations({ reader }: ReservationsProps) {
           </div>
         </>
       )}
+      {me && history && returns.length > 0 && (
+        <ReturnChart
+          key={me.reader_id}
+          loans={returns}
+          month={month}
+          select={(value) => {
+            setMonth(value);
+            setLimit(20);
+            if (value) {
+              setStatus("");
+              setQuery("");
+            }
+          }}
+        />
+      )}
       {me && total > 0 && (
         <div className="record-filters">
           <label>
@@ -260,6 +275,8 @@ export function Reservations({ reader }: ReservationsProps) {
             aria-label="Статус записи"
             value={status}
             onChange={(e) => {
+              if (e.target.value && e.target.value !== "Возвращена")
+                setMonth("");
               setStatus(e.target.value);
               setLimit(20);
             }}
@@ -269,12 +286,32 @@ export function Reservations({ reader }: ReservationsProps) {
               <option key={s}>{s}</option>
             ))}
           </select>
+          {month && (
+            <button
+              className="text-link"
+              onClick={() => {
+                setMonth("");
+                setLimit(20);
+              }}
+            >
+              Возвраты за {month.split("-").reverse().join(".")} ×
+            </button>
+          )}
           <span role="status">
             {found ? "Найдено " + found + " из " + total : "Ничего не найдено"}
           </span>
           {filtering && (
             <button className="text-link" onClick={reset}>
               Сбросить
+            </button>
+          )}
+          {history && found > 0 && (
+            <button
+              className="outline"
+              type="button"
+              onClick={() => saveHistory(visibleLoans, daily)}
+            >
+              Скачать CSV · {found}
             </button>
           )}
         </div>
