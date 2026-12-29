@@ -153,6 +153,13 @@ function App() {
     const href = (e.target as Element).closest("a")?.getAttribute("href");
     if (href?.startsWith(home)) {
       e.preventDefault();
+      if (
+        href === catalog &&
+        detail &&
+        (e.target as Element).closest("a.back") &&
+        reader.returnToCatalog()
+      )
+        return;
       if (href === catalog && isHome) reader.findBooks();
       else go(href);
     }

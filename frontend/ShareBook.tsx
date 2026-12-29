@@ -6,8 +6,6 @@ import { bookUrl, type Book } from "./reader";
 
 export function ShareBook({ book }: { book: Book }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState("");
   const [show, setShow] = useState(false);
   // Rebuild the public route. Never forward a query string or a reader ticket.
   const link = new URL(bookUrl(book), location.origin + location.pathname).href;
@@ -21,16 +19,6 @@ export function ShareBook({ book }: { book: Book }) {
       title="Открыть карточку книги на телефоне"
     />
   );
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setMessage("Ссылка скопирована");
-    } catch {
-      field.current?.focus();
-      field.current?.select();
-      setMessage("Скопируйте выделенную ссылку вручную.");
-    }
-  }
   return (
     <>
       <button
@@ -38,7 +26,6 @@ export function ShareBook({ book }: { book: Book }) {
         aria-haspopup="dialog"
         onClick={() => {
           setShow(true);
-          setMessage("");
           ref.current?.showModal();
         }}
       >
@@ -68,17 +55,7 @@ export function ShareBook({ book }: { book: Book }) {
             ? "Локальная ссылка откроется только на этом компьютере."
             : "Наведите камеру телефона на код или скопируйте ссылку."}
         </p>
-        <input
-          ref={field}
-          readOnly
-          aria-label="Ссылка на карточку"
-          value={link}
-          onFocus={(e) => e.target.select()}
-        />
-        <button className="primary" onClick={copy}>
-          Скопировать ссылку
-        </button>
-        <div role="status">{message}</div>
+        {show && <CopyLink link={link} label="Ссылка на карточку" />}
         {code && (
           <button
             className="text-link print-label"
@@ -102,6 +79,37 @@ export function ShareBook({ book }: { book: Book }) {
           </div>,
           document.body,
         )}
+    </>
+  );
+}
+
+export function CopyLink({ link, label }: { link: string; label: string }) {
+  const field = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setMessage("Ссылка скопирована");
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+      setMessage("Скопируйте выделенную ссылку вручную.");
+    }
+  }
+  return (
+    <>
+      {" "}
+      <input
+        ref={field}
+        readOnly
+        aria-label={label}
+        value={link}
+        onFocus={(e) => e.target.select()}
+      />
+      <button className="primary" onClick={copy}>
+        Скопировать ссылку
+      </button>
+      <div role="status">{message}</div>
     </>
   );
 }

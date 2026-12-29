@@ -618,6 +618,29 @@
   }
 }
 
+.catalog-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.catalog-title > button {
+  width: 44px;
+}
+.catalog-title > button:hover {
+  background: #ffffff20;
+}
+.catalog-title .share-book {
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  .catalog-title {
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .catalog-title h1 {
+    margin: 0;
+  }
+}
 .book-preview {
   min-width: 0;
   text-align: center;

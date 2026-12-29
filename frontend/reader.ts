@@ -1,5 +1,17 @@
 import { localList, saveList } from "./books";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  defaults,
+  sharedSelection,
+  selectionLink,
+  type Finder,
+} from "./catalogState";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 export type Book = {
   id: string;
   title: string;
@@ -77,6 +89,7 @@ export const isBookPath = (path: string) =>
   path.startsWith(bookPrefix) && !path.slice(bookPrefix.length).includes("/");
 function currentPath() {
   const path = locationPath().replace(/\/$/, "");
+  if (pages && path.startsWith(catalog + "?")) return catalog;
   if (path === home.slice(0, -1)) return home;
   if (isBookPath(path)) {
     try {
@@ -229,35 +242,48 @@ export function useReader() {
   const favorites = me ? saved : guest;
   const [recent, setRecent] = useState<string[]>([]);
   const recentKey = "bibliouchet:recent:" + (me?.reader_id ?? "guest");
-  const [finder, setFinder] = useState({
-    query: "",
-    genre: "",
-    author: "",
-    year: "",
-    view: "",
-    personal: "",
-    stock: false,
-    favorites: false,
-  });
-  function findBooks(filter: Partial<typeof finder> = {}) {
-    setFinder({
-      query: "",
-      genre: "",
-      author: "",
-      year: "",
-      view: "",
-      personal: "",
-      stock: false,
-      favorites: false,
-      ...filter,
-    });
+  const [finder, setFinder] = useState<Finder>(
+    () => (currentPath() === catalog && sharedSelection(catalog)) || defaults,
+  );
+  const visits = useRef(new Map<number, { finder: Finder; book: string }>());
+  const serial = useRef(Date.now());
+  const skipGuest = useRef("");
+  const focusBook = useRef("");
+  function findBooks(filter: Partial<Finder> = {}) {
+    setFinder({ ...defaults, list: finder.list, ...filter });
     go(catalog);
+  }
+  useLayoutEffect(() => {
+    if (path !== catalog || !books || !focusBook.current) return;
+    const url = focusBook.current;
+    focusBook.current = "";
+    const link = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>(".shelf h3 a"),
+    ).find((a) => a.getAttribute("href") === url);
+    link?.focus({ preventScroll: true });
+  }, [path, books, finder]);
+  useEffect(() => {
+    if (path !== catalog) return;
+    const shared = sharedSelection(catalog);
+    if (
+      shared &&
+      selectionLink(catalog, shared) !== selectionLink(catalog, finder)
+    ) {
+      history.replaceState(history.state, "", catalog);
+    }
+  }, [path, finder]);
+  function returnToCatalog() {
+    const key = history.state?.fromCatalog;
+    if (!visits.current.has(key)) return false;
+    history.back();
+    return true;
   }
   useEffect(() => {
     if (!me && sessionStorage.getItem(ticketKey)) return;
     const previous = localList(recentKey);
     const current = books?.find((b) => bookUrl(b) === path);
-    if (!current) {
+    if (skipGuest.current !== path) skipGuest.current = "";
+    if (!current || (!me && skipGuest.current === path)) {
       setRecent(previous);
       return;
     }
@@ -317,11 +343,14 @@ export function useReader() {
     (holds?.filter((h) => h.state === "held").length ?? 0) +
     loans.filter((l) => !l.return_date).length;
   function clearAccount() {
+    visits.current.clear();
+    focusBook.current = "";
+    skipGuest.current = currentPath();
     revision.current++;
     pendingSave.current = false;
     setSaving(false);
     setSaved([]);
-    setFinder((prev) => ({ ...prev, personal: "" }));
+    setFinder(defaults);
     setLoans([]);
     profile(initial);
     setRecent([]);
@@ -337,6 +366,7 @@ export function useReader() {
   async function load(passive: boolean) {
     // Background ticks must not supersede a slow manual refresh or a post-action read.
     if (passive && fetching.current) return;
+    const restoring = Boolean(sessionStorage.getItem(ticketKey));
     const n = ++version.current;
     fetching.current = n;
     lastRefresh.current = 0;
@@ -380,7 +410,7 @@ export function useReader() {
       );
     } catch (e) {
       if (n !== version.current) return;
-      if (!sessionStorage.getItem(ticketKey)) {
+      if (restoring && !sessionStorage.getItem(ticketKey)) {
         clearAccount();
         setAction((a) =>
           a?.mode === "login" || a?.mode === "register" ? a : null,
@@ -423,9 +453,20 @@ export function useReader() {
   }
   function navigate(url: string) {
     tell("");
-    if (url !== locationPath()) {
-      history.replaceState({ top: window.scrollY }, "");
-      history.pushState(null, "", url);
+    if (url !== currentPath()) {
+      // Keep searches and personal filters in this tab's memory only.
+      const state = { ...history.state, top: window.scrollY };
+      let next = null;
+      if (currentPath() === catalog) {
+        const id = ++serial.current;
+        if (visits.current.size >= 40)
+          visits.current.delete(visits.current.keys().next().value!);
+        visits.current.set(id, { finder, book: isBookPath(url) ? url : "" });
+        state.visit = id;
+        if (isBookPath(url)) next = { fromCatalog: id };
+      }
+      history.replaceState(state, "");
+      history.pushState(next, "", url);
       setPath(currentPath());
     }
     window.scrollTo(0, 0);
@@ -436,10 +477,29 @@ export function useReader() {
     history.scrollRestoration = "manual";
     function back(event: PopStateEvent) {
       tell("");
-      setPath(currentPath());
+      const target = currentPath();
+      const saved =
+        target === catalog ? visits.current.get(event.state?.visit) : undefined;
+      if (target === catalog) {
+        setFinder(saved?.finder ?? sharedSelection(catalog) ?? defaults);
+        focusBook.current = saved?.book ?? "";
+      }
+      setPath(target);
       open(null);
       setNotice(null);
-      requestAnimationFrame(() => window.scrollTo(0, event.state?.top ?? 0));
+      requestAnimationFrame(() => {
+        if (currentPath() !== target) return;
+        window.scrollTo(
+          0,
+          target === catalog && !saved ? 0 : (event.state?.top ?? 0),
+        );
+        const link = document.activeElement;
+        if (saved?.book && link?.matches(".shelf h3 a")) {
+          const box = link.getBoundingClientRect();
+          if (box.top < 80 || box.bottom > innerHeight)
+            link.scrollIntoView({ block: "center" });
+        }
+      });
     }
     window.addEventListener("popstate", back);
     return () => {
@@ -480,6 +540,9 @@ export function useReader() {
           throw Error(staffMessage);
         }
         version.current++;
+        visits.current.clear();
+        setFinder((prev) => ({ ...prev, personal: "", favorites: false }));
+        setRecent([]);
         sessionStorage.setItem(ticketKey, user.token);
         setMe(user);
         if (action.mode === "register" && !action.book) {
@@ -522,10 +585,13 @@ export function useReader() {
         open(null);
       }
     } catch (e) {
-      if (!sessionStorage.getItem(ticketKey)) {
+      if (
+        !sessionStorage.getItem(ticketKey) &&
+        action.mode !== "login" &&
+        action.mode !== "register"
+      ) {
         clearAccount();
-        if (action.mode !== "login" && action.mode !== "register")
-          open({ mode: "login", book: current });
+        open({ mode: "login", book: current });
       }
       setFormError(message(e));
     } finally {
@@ -535,15 +601,20 @@ export function useReader() {
   }
   async function logout() {
     setBusy(true);
+    const token = sessionStorage.getItem(ticketKey);
+    version.current++;
+    sessionStorage.removeItem(ticketKey);
+    clearAccount();
+    setError("");
+    tell("");
+    if (mine) navigate(catalog);
     try {
-      await request("auth/logout", {});
-    } catch (e) {
-      setError(message(e));
+      if (token) await request("auth/logout", {}, token);
+    } catch {
+      setError(
+        "Вы вышли на этом устройстве. Сервер не подтвердил завершение сеанса.",
+      );
     } finally {
-      version.current++;
-      sessionStorage.removeItem(ticketKey);
-      clearAccount();
-      if (mine) navigate(catalog);
       setBusy(false);
     }
   }
@@ -557,6 +628,7 @@ export function useReader() {
     finder,
     setFinder,
     findBooks,
+    returnToCatalog,
     loans,
     favorites,
     saving,

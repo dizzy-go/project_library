@@ -2,6 +2,8 @@ import { shelves } from "./Shelves";
 import { showcase } from "./showcase";
 import { matches } from "./Search";
 import { genre } from "./books";
+import { CopyLink } from "./ShareBook";
+import { selectionLink, type Finder } from "./catalogState";
 import { useRef, useState } from "react";
 import {
   ArrowUpDown,
@@ -14,6 +16,7 @@ import {
   ChevronDown,
   Search,
   SearchX,
+  Share2,
   X,
 } from "lucide-react";
 import { Cover } from "./Cover";
@@ -90,13 +93,76 @@ export function Favorite({ reader, book }: { reader: Reader; book: Book }) {
 }
 
 const normalize = (value: string) => value.toLowerCase().replaceAll("ё", "е");
+function ShareSelection({ finder }: { finder: Finder }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [show, toggle] = useState(false);
+  const personal = finder.personal || finder.favorites;
+  const query = finder.query.trim();
+  const unsafe =
+    query.length > 180 || /https?:\/\/|\d{32}|[\u0000-\u001f]/i.test(query);
+  return (
+    <>
+      <button
+        className="text-link"
+        title="Поделиться подборкой"
+        aria-label="Поделиться подборкой"
+        aria-haspopup="dialog"
+        onClick={() => {
+          toggle(true);
+          dialog.current?.showModal();
+        }}
+      >
+        <Share2 aria-hidden />
+      </button>
+      <dialog
+        className="share-book"
+        ref={dialog}
+        aria-labelledby="share-catalog"
+        onClose={() => toggle(false)}
+      >
+        <button
+          className="close"
+          aria-label="Закрыть"
+          onClick={() => dialog.current?.close()}
+        >
+          <X aria-hidden />
+        </button>
+        <h2 id="share-catalog">Поделиться подборкой</h2>
+        {personal ? (
+          <p>
+            Чтобы поделиться подборкой, отключите «Избранное» и фильтр «Мои
+            книги». Личные списки доступны только вам.
+          </p>
+        ) : unsafe ? (
+          <p>
+            Уберите адрес сайта, номер билета или слишком длинный запрос из
+            строки поиска.
+          </p>
+        ) : (
+          <>
+            <p>
+              Получатель увидит {query ? <>запрос «{query}», </> : null}фильтры
+              и порядок книг. Наличие может измениться.
+            </p>
+            {show && (
+              <CopyLink
+                link={selectionLink(catalog, finder)}
+                label="Ссылка на подборку"
+              />
+            )}
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}
+
 type CatalogProps = Readonly<{ reader: Reader }>;
 export function Catalog({ reader }: CatalogProps) {
   const { books, error } = reader;
   const { finder, setFinder } = reader;
   const { query, stock: inStock } = finder;
-  const [list, setList] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const { list, sort, expanded } = finder;
   const change = (patch: Partial<typeof finder>) =>
     setFinder((prev) => ({ ...prev, ...patch }));
   const setQuery = (query: string) => change({ query });
@@ -110,8 +176,8 @@ export function Catalog({ reader }: CatalogProps) {
       genre: "",
       author: "",
       year: "",
+      sort: "catalog",
     });
-    setSort("catalog");
   };
   const fields = {
     genre: {
@@ -152,7 +218,6 @@ export function Catalog({ reader }: CatalogProps) {
     );
   }
   const count = advanced.filter((k) => finder[k]).length;
-  const [sort, setSort] = useState("catalog");
   const search = useRef<HTMLInputElement>(null);
   if (reader.path !== catalog) return null;
   const term = normalize(query.trim());
@@ -183,12 +248,19 @@ export function Catalog({ reader }: CatalogProps) {
     <>
       <section className="catalog-banner">
         <div className="wrap">
-          <h1>Каталог</h1>
+          <div className="catalog-title">
+            <h1>Каталог</h1>
+            <ShareSelection
+              finder={finder}
+              key={reader.me?.reader_id ?? "guest"}
+            />
+          </div>
           <div className="search" role="search">
             <Search aria-hidden />
             <input
               ref={search}
               aria-label="Поиск по каталогу"
+              autoComplete="off"
               list="suggestions"
               placeholder="Название, автор, УДК или ISBN"
               value={query}
@@ -222,7 +294,7 @@ export function Catalog({ reader }: CatalogProps) {
             className="outline advanced"
             aria-expanded={expanded}
             aria-controls="extra-filters"
-            onClick={() => setExpanded(!expanded)}
+            onClick={() => change({ expanded: !expanded })}
           >
             <SlidersHorizontal aria-hidden />
             Фильтры {count || ""}
@@ -248,7 +320,7 @@ export function Catalog({ reader }: CatalogProps) {
             <select
               aria-label="Сортировка"
               value={sort}
-              onChange={(e) => setSort(e.target.value)}
+              onChange={(e) => change({ sort: e.target.value })}
             >
               <option value="catalog">По каталогу</option>
               <option value="rating">По оценке</option>
@@ -262,7 +334,7 @@ export function Catalog({ reader }: CatalogProps) {
             className="outline layout-mode"
             title={list ? "Плитка" : "Список"}
             aria-label={list ? "Показать плиткой" : "Показать списком"}
-            onClick={() => setList(!list)}
+            onClick={() => change({ list: !list })}
           >
             {list ? <LayoutGrid aria-hidden /> : <List aria-hidden />}
           </button>
