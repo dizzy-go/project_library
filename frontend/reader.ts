@@ -258,7 +258,9 @@ export function useReader() {
   const [saving, setSaving] = useState(false);
   const pendingSave = useRef(false);
   const revision = useRef(0);
-  const favorites = me ? saved : guest;
+  const restoringAccount = !me && Boolean(sessionStorage.getItem(ticketKey));
+  const favorites = me || restoringAccount ? saved : guest;
+  const guestInMemory = useRef(false);
   const [recent, setRecent] = useState<string[]>([]);
   const recentKey = "bibliouchet:recent:" + (me?.reader_id ?? "guest");
   const [finder, setFinder] = useState<Finder>(
@@ -298,34 +300,60 @@ export function useReader() {
     return true;
   }
   useEffect(() => {
-    if (!me && sessionStorage.getItem(ticketKey)) return;
+    function syncLocal(event: StorageEvent) {
+      if (event.storageArea !== localStorage) return;
+      if (
+        (event.key === guestKey || event.key === null) &&
+        !guestInMemory.current
+      )
+        setGuest(localList(guestKey));
+      if (!restoringAccount && (event.key === recentKey || event.key === null))
+        setRecent(localList(recentKey));
+    }
+    window.addEventListener("storage", syncLocal);
+    return () => window.removeEventListener("storage", syncLocal);
+  }, [recentKey, restoringAccount]);
+  // Background catalog refreshes are not visits, even with a book open in another tab.
+  const viewedId = books?.find((b) => bookUrl(b) === path)?.id;
+  useEffect(() => {
+    if (restoringAccount) return;
     const previous = localList(recentKey);
-    const current = books?.find((b) => bookUrl(b) === path);
     if (skipGuest.current !== path) skipGuest.current = "";
-    if (!current || (!me && skipGuest.current === path)) {
+    if (!viewedId || (!me && skipGuest.current === path)) {
       setRecent(previous);
       return;
     }
-    const next = [
-      current.id,
-      ...previous.filter((id) => id !== current.id),
-    ].slice(0, 5);
+    const next = [viewedId, ...previous.filter((id) => id !== viewedId)].slice(
+      0,
+      5,
+    );
     saveList(recentKey, next);
     setRecent(next);
-  }, [recentKey, path, books]);
+  }, [recentKey, path, viewedId, restoringAccount]);
   function clearRecent() {
     saveList(recentKey, []);
     setRecent([]);
   }
   async function toggleFavorite(book: Book) {
-    if (pendingSave.current) return;
+    if (pendingSave.current || restoringAccount) return;
     const add = !favorites.includes(book.id);
     if (!me) {
-      const ids = add
-        ? [book.id, ...guest]
-        : guest.filter((id) => id !== book.id);
-      setGuest(ids);
-      saveList(guestKey, ids);
+      const change = () => {
+        if (sessionStorage.getItem(ticketKey)) return;
+        const latest = guestInMemory.current ? guest : localList(guestKey);
+        const rest = latest.filter((id) => id !== book.id);
+        const ids = add ? [book.id, ...rest] : rest;
+        guestInMemory.current = !saveList(guestKey, ids);
+        setGuest(ids);
+      };
+      // Serialize read-modify-write across tabs. Keep the local fallback for restricted storage.
+      try {
+        if (navigator.locks)
+          return await navigator.locks.request(guestKey, change);
+      } catch {
+        // Private browsing can deny access to the lock manager.
+      }
+      change();
       return;
     }
     const rev = ++revision.current;
@@ -698,7 +726,7 @@ export function useReader() {
     returnToCatalog,
     loans,
     favorites,
-    saving,
+    saving: saving || restoringAccount,
     toggleFavorite,
     recent,
     clearRecent,

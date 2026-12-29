@@ -25,16 +25,17 @@ const books = Array.from({ length: 36 }, (_, i) => ({
 }));
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  const p = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width: pages ? 360 : 1280, height: 800 },
     reducedMotion: "reduce",
   });
-  p.setDefaultTimeout(6000);
+  const p = await context.newPage();
+  context.setDefaultTimeout(6000);
   const errors = [];
   p.on("pageerror", (err) => errors.push(err.message));
   let account = "first";
   let offline = false;
-  await p.route("**/*", (route) => {
+  await context.route("**/*", (route) => {
     const u = new URL(route.request().url());
     if (u.pathname.startsWith("/api/v1/")) {
       const api = u.pathname.slice(8);
@@ -80,6 +81,52 @@ try {
   const share = p.getByRole("button", { name: "Поделиться подборкой" });
   const author = p.getByLabel("Все авторы");
   const sort = p.getByLabel("Сортировка");
+  await rows.first().waitFor();
+  const second = await context.newPage();
+  second.on("pageerror", (e) => errors.push(e.message));
+  await second.goto(site + "catalog");
+  const heart = (tab, id) =>
+    tab
+      .locator(".shelf article")
+      .filter({ hasText: "Сборник " + id })
+      .locator(".favorite");
+  const liked = (tab) => tab.locator(".shelf .favorite[aria-pressed=true]");
+  await heart(second, "01").waitFor();
+  await Promise.all([heart(p, "00").click(), heart(second, "01").click()]);
+  for (const tab of [p, second]) {
+    await liked(tab).nth(1).waitFor();
+    assert.equal(await liked(tab).count(), 2);
+  }
+  await heart(p, "01").press("Enter");
+  await second
+    .locator(
+      '.shelf article:has-text("Сборник 01") .favorite[aria-pressed=false]',
+    )
+    .waitFor();
+  assert.equal(await liked(second).count(), 1);
+  await heart(second, "00").click();
+  await liked(p).first().waitFor({ state: "detached" });
+  await second.goto(site + "books/B2");
+  await second.locator(".book-info").waitFor();
+  await p.goto(site);
+  const recent = p.getByRole("region", { name: "Вы недавно смотрели" });
+  await recent.getByRole("button", { name: "Очистить" }).click();
+  await recent.waitFor({ state: "detached" });
+  await second.bringToFront();
+  const background = second.waitForResponse(
+    (r) => r.url().endsWith("/catalog") && r.request().method() === "GET",
+  );
+  await second.evaluate(() => window.dispatchEvent(new Event("online")));
+  await background;
+  await second.waitForLoadState("networkidle");
+  assert.equal(
+    await second.evaluate(() =>
+      localStorage.getItem("bibliouchet:recent:guest"),
+    ),
+    "[]",
+  );
+  await second.close();
+  await p.goto(site + "catalog");
   await rows.first().waitFor();
   await query.fill("1".repeat(32));
   await share.click();
@@ -176,11 +223,34 @@ try {
   await rows.first().waitFor();
   assert.equal(await rows.count(), 1);
   assert.match(await rows.first().innerText(), /Сборник 02/);
+
+  // The catalog can render before the signed-in reader's library is restored.
+  let release;
+  const delayed = new Promise((resolve) => {
+    release = resolve;
+  });
+  await p.route("**/api/v1/auth/me", async (route) => {
+    await delayed;
+    await route.fallback();
+  });
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await heart(p, "00").waitFor();
+  assert.ok(await heart(p, "00").isDisabled());
+  release();
+  await p
+    .locator(
+      '.shelf article:has-text("Сборник 02") .favorite[aria-pressed=true]:enabled',
+    )
+    .waitFor();
+  assert.equal(
+    await p.evaluate(() => localStorage.getItem("bibliouchet:guest-favorites")),
+    "[]",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "OK",
     pages ? "Pages" : "Vercel",
-    "shared selection, back/keyboard focus, scroll, offline logout, account separation",
+    "shared selection, back/keyboard focus, scroll, offline logout, account separation, guest tab sync and session restore",
   );
 } finally {
   await browser.close();

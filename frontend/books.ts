@@ -53,7 +53,8 @@ export function localList(key: string): string[] {
 export function saveList(key: string, ids: string[]) {
   try {
     localStorage.setItem(key, JSON.stringify(ids));
+    return true;
   } catch {
-    /* The page still keeps an in-memory list. */
+    return false;
   }
 }
