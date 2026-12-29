@@ -666,7 +666,9 @@ try {
     },
     { times: 1 },
   );
+  const pendingCatalog = page.waitForRequest("**/api/v1/catalog");
   await page.goto(publicSite, { waitUntil: "domcontentloaded" });
+  await pendingCatalog;
   await page.keyboard.press("Control+k");
   const quick = el(".commands input");
   await quick.fill("ibytkm");
