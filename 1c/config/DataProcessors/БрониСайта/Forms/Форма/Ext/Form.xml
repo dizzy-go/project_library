@@ -5,7 +5,7 @@
 <Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
 <ChildItems>
 <UsualGroup name="Разделы" id="20"><Group>HorizontalIfPossible</Group><ShowTitle>false</ShowTitle><Representation>None</Representation><ChildItems>
-<LabelDecoration name="Заголовок" id="21"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>БиблиоУчёт</v8:content></v8:item></Title><TextColor>#164E71</TextColor><Font faceName="Segoe UI" height="17" bold="true"/></LabelDecoration><Button name="КнопкаКниги" id="22"><Type>UsualButton</Type><CommandName>Form.Command.Книги</CommandName></Button><Button name="КнопкаЧитатели" id="23"><Type>UsualButton</Type><CommandName>Form.Command.Читатели</CommandName></Button><Button name="КнопкаОтчет" id="24"><Type>UsualButton</Type><CommandName>Form.Command.Отчет</CommandName></Button><Button name="КнопкаВыйти" id="6"><Type>UsualButton</Type><CommandName>Form.Command.Выйти</CommandName></Button>
+<LabelDecoration name="Заголовок" id="21"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>БиблиоУчёт</v8:content></v8:item></Title><TextColor>#164E71</TextColor><Font faceName="Segoe UI" height="17" bold="true"/></LabelDecoration><Button name="КнопкаКниги" id="22"><Type>UsualButton</Type><CommandName>Form.Command.Книги</CommandName></Button><Button name="КнопкаЧитатели" id="23"><Type>UsualButton</Type><CommandName>Form.Command.Читатели</CommandName></Button><Button name="КнопкаОтчет" id="24"><Type>UsualButton</Type><CommandName>Form.Command.Отчет</CommandName></Button><Button name="КнопкаФонд" id="69"><Type>UsualButton</Type><CommandName>Form.Command.ФондСайта</CommandName></Button><Button name="КнопкаЭкземпляр" id="70"><Type>UsualButton</Type><CommandName>Form.Command.НайтиЭкземпляр</CommandName></Button><Button name="КнопкаВыйти" id="6"><Type>UsualButton</Type><CommandName>Form.Command.Выйти</CommandName></Button>
 </ChildItems></UsualGroup>
 <UsualGroup name="Вход" id="25"><Group>HorizontalIfPossible</Group><ShowTitle>false</ShowTitle><Representation>None</Representation><ChildItems>
 <InputField name="Логин" id="11"><DataPath>Логин</DataPath><Width>23</Width></InputField><InputField name="Пароль" id="12"><DataPath>Пароль</DataPath><Width>23</Width><PasswordMode>true</PasswordMode></InputField><Button name="КнопкаВойти" id="1"><Type>UsualButton</Type><BackColor>#16688C</BackColor><TextColor>#FFFFFF</TextColor><CommandName>Form.Command.Войти</CommandName></Button>
@@ -84,5 +84,7 @@
 <Command name="РежимАрхива" id="13"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>История</v8:content></v8:item></Title><Action>РежимАрхива</Action></Command>
 <Command name="Порядок" id="14"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>По сроку</v8:content></v8:item></Title><Action>Порядок</Action></Command>
 <Command name="Просрочки" id="15"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Просроченные</v8:content></v8:item></Title><Action>Просрочки</Action></Command>
+<Command name="ФондСайта" id="16"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Фонд сайта</v8:content></v8:item></Title><Action>ФондСайта</Action></Command>
+<Command name="НайтиЭкземпляр" id="17"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Проверить экземпляр</v8:content></v8:item></Title><Action>НайтиЭкземпляр</Action></Command>
 </Commands>
 </Form>

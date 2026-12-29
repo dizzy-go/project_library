@@ -84,6 +84,19 @@ await isolated(async () => {
       b = await login("b"),
       staff = await login("staff", "librarian");
     await call("readers", a, undefined, 403);
+    const stock = (query = {}) => call("staff/stock", staff, query);
+    await call("staff/stock", a, {}, 403);
+    await call("staff/stock", staff, { lookup: " " }, 422);
+    await call("staff/stock", staff, { lookup: "x".repeat(65) }, 422);
+    assert.equal((await stock()).free, 2);
+    await pool.query(
+      "update book set inventory_no='INV-09' where book_code='j'",
+    );
+    assert.equal(
+      (await stock({ lookup: " INV-09 " })).matches[0].book_code,
+      "j",
+    );
+    assert.deepEqual((await stock({ lookup: "%" })).matches, []);
     await call("reservations", a, { reader_id: "b", book_code: "i" }, 422);
     for (const days of [0, -1, 31, 1.5, "7", null])
       await call("reservations", a, { book_code: "i", days }, 422);
@@ -100,6 +113,10 @@ await isolated(async () => {
       201,
     );
     checkDuration(short, 1);
+    const heldStock = await stock({ lookup: "i" });
+    assert.equal(heldStock.held, 1);
+    assert.equal(heldStock.matches[0].state, "held");
+    assert.ok(!JSON.stringify(heldStock).includes("reader_id"));
     await call("reservations/" + short.id + "/cancel", a, {});
     const pair = await Promise.all(
       [a, b].map((t) => call("reservations", t, { book_code: "i" }, 0)),
@@ -366,6 +383,10 @@ await isolated(async () => {
       );
       await msg("/waiting");
       assert.match(messages.at(-1), /Тест.*позиция 1/);
+      const shortage = await stock();
+      assert.equal(shortage.conflicts, 2);
+      assert.deepEqual(shortage.examples, ["i", "j"]);
+      assert.equal(shortage.shortages[0].waiting, 1);
       await pool.query(
         "update book set status='available' where book_code in ('i','j')",
       );
@@ -381,6 +402,20 @@ await isolated(async () => {
       );
       await msg("/waiting");
       assert.match(messages.at(-1), /Лист ожидания пуст/);
+      await pool.query(
+        "update book set status='available' where book_code='j'",
+      );
+      const conflict = await stock({ lookup: "j" });
+      assert.equal(conflict.matches[0].state, "conflict");
+      await assert.rejects(
+        write(null, "books", { status: "written_off" }, "j"),
+        /Сначала верните книгу/,
+      );
+      assert.deepEqual((await call("catalog")).items[0].available, ["i"]);
+      await call("reservations", other, { book_code: "j" }, 409);
+      await pool.query("update book set status='on_loan' where book_code='j'");
+      assert.equal((await stock()).issued, 1);
+      console.log("OK: staff stock, demand, inventory lookup and quarantine");
       const {
         rows: [original],
       } = await pool.query(

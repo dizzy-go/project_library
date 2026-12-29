@@ -264,7 +264,13 @@ export async function write(
         ])
       ).rows[0];
       check(
-        b?.status !== "on_loan",
+        b?.status !== "on_loan" &&
+          !(
+            await c.query(
+              "select from loan where book_code=$1 and return_date is null",
+              [id],
+            )
+          ).rowCount,
         "BOOK_ALREADY_ON_LOAN",
         "Сначала верните книгу",
       );

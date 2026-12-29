@@ -1,3 +1,4 @@
+import { freeCopy } from "./stock.js";
 import { activeQueue } from "./queue.js";
 import { pool, check, tx, audit, code, date } from "./db.js";
 import { z } from "zod";
@@ -9,7 +10,7 @@ export async function catalogue() {
  select title,author,year,udk,min(b.book_code) as id,
  count(*)::int as copies, case when count(b.added_at)=count(*) then min(b.added_at) end as added_at,
  coalesce(sum(recent.n),0)::int as weekly_reservations,
- coalesce(array_agg(b.book_code order by b.book_code) filter(where b.status='available' and h.id is null),'{}') as available
+ coalesce(array_agg(b.book_code order by b.book_code) filter(where ${freeCopy}),'{}') as available
  from book b left join live_hold h using(book_code)
  left join (select book_code,count(*) n from reservation
             where created_at>=now()-interval '7 days' and state in ('held','issued')
@@ -43,6 +44,16 @@ export async function reserve(actor: number, reader: string, body: unknown) {
     ).rows[0];
     check(book, "NOT_FOUND", "Экземпляр не найден", 404);
     check(book.status === "available", "UNAVAILABLE", "Экземпляр недоступен");
+    check(
+      !(
+        await c.query(
+          "select from loan where book_code=$1 and return_date is null",
+          [b],
+        )
+      ).rowCount,
+      "UNAVAILABLE",
+      "Экземпляр числится на руках. Выберите другой.",
+    );
     await c.query(
       "update reservation set state='expired' where book_code=$1 and state='held' and expires_at<=clock_timestamp()",
       [b],

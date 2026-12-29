@@ -1,3 +1,4 @@
+import { freeCopy } from "./stock.js";
 import { activeQueue, waitingForReturn } from "./queue.js";
 import { randomBytes } from "node:crypto";
 import { pool, check, today, Problem, tx } from "./db.js";
@@ -200,8 +201,8 @@ export async function webhook(header: string | undefined, body: unknown) {
     const offset = more ? Number(more[1]) : 0;
     const { rows } = await pool.query(
       `select b.title,w.book_code,(select count(*) from ${activeQueue} x where x.book_code=w.book_code and x.id<=w.id) position,
-       exists(select from edition_copy e join book c using(book_code) left join live_hold h using(book_code)
-          where e.edition=w.book_code and c.status='available' and h.id is null) available
+       exists(select from edition_copy e join book b using(book_code) left join live_hold h using(book_code)
+          where e.edition=w.book_code and ${freeCopy}) available
        from waiting w join book b using(book_code) where w.reader_id=$1 order by available desc,w.id limit 6 offset $2`,
       [user.reader_id, offset],
     );
@@ -357,8 +358,8 @@ export async function reminders() {
  from loan l join book using(book_code) where l.return_date is null and l.due_date::date between $1::date and $1::date+1
  union all select w.reader_id,'wait:'||w.id,'В библиотеке доступна книга «'||b.title||'». Проверьте наличие в каталоге.', null
  from waiting w join book b using(book_code) where exists(
- select from edition_copy e join book x using(book_code) left join live_hold h using(book_code)
- where e.edition=w.book_code and x.status='available' and h.id is null)
+ select from edition_copy e join book b using(book_code) left join live_hold h using(book_code)
+ where e.edition=w.book_code and ${freeCopy})
  union all select h.reader_id,'hold:'||h.id,'Бронь №'||h.id||' оформлена. Книга «'||b.title||'» ждёт вас.', h.expires_at
  from live_hold h join book b using(book_code) join bot_link t using(reader_id) where h.created_at>=t.linked_at)
  select e.*,chat_id from events e join bot_link using(reader_id) join app_user using(reader_id) join reader using(reader_id)

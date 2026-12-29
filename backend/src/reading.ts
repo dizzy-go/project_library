@@ -1,3 +1,4 @@
+import { freeCopy } from "./stock.js";
 import { activeQueue } from "./queue.js";
 import { z } from "zod";
 import { pool, check, code, tx, audit, today } from "./db.js";
@@ -155,7 +156,7 @@ export async function change(reader: string, body: unknown) {
       check(
         !(
           await c.query(
-            "select from edition_copy join book using(book_code) left join live_hold h using(book_code) where edition=$1 and status='available' and h.id is null",
+            `select from edition_copy join book b using(book_code) left join live_hold h using(book_code) where edition=$1 and ${freeCopy}`,
             [id],
           )
         ).rowCount,

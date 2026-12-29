@@ -3241,6 +3241,31 @@
         ]
       }
     },
+    "/staff/stock": {
+      "post": {
+        "summary": "Сверка экземпляров и спроса для сотрудников",
+        "description": "Сводка фонда, первые 10 расхождений и 5 изданий с наибольшим дефицитом. lookup ищет точное совпадение кода или инвентарного номера. Данные не изменяются.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "lookup": { "type": "string", "minLength": 1, "maxLength": 64 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Сводка, examples, shortages и matches без сведений о читателях" },
+          "403": { "description": "Требуются права сотрудника" },
+          "422": { "description": "Неверный номер" }
+        }
+      }
+    },
     "/staff/history": {
       "post": {
         "summary": "Поиск по всей истории броней для сотрудников",
