@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build --outDir ../backend/public/site --base /site/ --emptyOutDir",
     "build:pages": "tsc --noEmit && vite build --mode pages --base /project_library/",
-    "test": "node tests/reader.mjs"
+    "test": "node tests/reader.mjs && node tests/inventory.mjs && node tests/editions.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

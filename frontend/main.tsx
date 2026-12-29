@@ -26,6 +26,7 @@ import "./style.css";
 import "./themes.css";
 import "./library.css";
 import "./desk.css";
+import { InventoryEntry } from "./InventoryEntry";
 import { Commands } from "./Search";
 
 function Navigation({ path, active }: { path: string; active: number }) {
@@ -229,6 +230,7 @@ function App() {
           {reader.feedback}
         </div>
       )}
+      {!me && isHome && <InventoryEntry />}
       <ReaderDialog reader={reader} />
     </>
   );

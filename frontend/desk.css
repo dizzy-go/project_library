@@ -662,6 +662,11 @@
   display: flex;
   margin: 6px auto 0;
 }
+.inventory-entry {
+  border-top: 1px solid var(--line);
+  padding-block: 12px 24px;
+  color: var(--muted);
+}
 .book-label {
   display: none;
 }

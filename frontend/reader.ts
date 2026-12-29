@@ -97,7 +97,7 @@ type Action =
   | { mode: "cancel"; hold: Hold };
 const expiredMessage = "Сессия истекла. Войдите снова.";
 const expired = "bibliouchet:session-expired";
-class RequestError extends Error {
+export class RequestError extends Error {
   constructor(
     readonly status: number,
     message: string,
