@@ -1,6 +1,6 @@
 import type { Book } from "./reader";
 
-// ISBN identifies the pictured edition only. Lending still uses the catalogue's copy codes.
+// Historical key for the local art collection. Resolve the visible edition in showcase.ts.
 const editions = new Map<string, { isbn: string; source: string }>([
   [
     "Александр Пушкин|Капитанская дочка",
@@ -99,7 +99,10 @@ const editions = new Map<string, { isbn: string; source: string }>([
   ],
   [
     "Фёдор Достоевский|Идиот",
-    { isbn: "978-5-389-10472-3", source: "https://azbooka.ru/books/idiot-wmds" },
+    {
+      isbn: "978-5-389-10472-3",
+      source: "https://azbooka.ru/books/idiot-wmds",
+    },
   ],
   [
     "Фёдор Достоевский|Братья Карамазовы",
@@ -326,6 +329,6 @@ const editions = new Map<string, { isbn: string; source: string }>([
   ],
 ]);
 
-export function picturedEdition(book: Book) {
+export function localEdition(book: Book) {
   return editions.get(book.author + "|" + book.title);
 }

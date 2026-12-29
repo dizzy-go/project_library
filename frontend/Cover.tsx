@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { picturedEdition } from "./editions";
+import { displayedEdition } from "./showcase";
 import type { Book } from "./reader";
 
 function Pines() {
@@ -327,15 +327,15 @@ const illustrations: Record<string, number> = {
 };
 type CoverProps = Readonly<{ book: Book }>;
 export function Cover({ book }: CoverProps) {
-  const edition = picturedEdition(book);
+  const edition = displayedEdition(book);
   const [failed, setFailed] = useState<string>();
   if (edition && edition.isbn !== failed) {
-    const isbn = edition.isbn.replaceAll("-", "");
-    const src = new URL(`./covers/${isbn}.jpg`, import.meta.url).href;
     return (
       <div className="cover printed" aria-hidden="true">
         <img
-          src={src}
+          src={edition.front}
+          data-isbn={edition.isbn}
+          referrerPolicy="no-referrer"
           alt=""
           loading="lazy"
           decoding="async"

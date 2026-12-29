@@ -583,8 +583,11 @@ try {
   assert.equal(await page.locator(".shelf article").count(), 1);
   await page.goto(site + "books/B2");
   await el(".binding-caption").waitFor();
-  assert.match(await el(".binding-caption").innerText(), /Другое издание/);
+  const sameFront = await el(".jacket img").getAttribute("src");
+  assert.match(await el(".binding-caption").innerText(), /978-5-04-111303-2/);
+  assert.match(await el(".edition-credit").innerText(), /978-5-04-111303-2/);
   await el(".binding-caption button").click();
+  assert.equal(await el(".display-cover img").getAttribute("src"), sameFront);
   await el(".display-cover button:focus").click();
   await el(".turntable").waitFor();
   await el(".turntable:focus").waitFor();
@@ -592,6 +595,7 @@ try {
   await page.reload();
   await page.waitForLoadState("networkidle");
   await el(".display-cover").waitFor();
+  assert.equal(await el(".display-cover img").getAttribute("src"), sameFront);
   assert.equal(await page.locator(".turntable").count(), 0);
   await page.route("**/BookModel-*.js", (r) => r.abort());
   await page.goto(site + "books/B1");

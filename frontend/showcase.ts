@@ -1,5 +1,5 @@
 import type { Book } from "./reader";
-import { picturedEdition } from "./editions";
+import { localEdition } from "./editions";
 import bindings from "./bindings.json";
 import alternatives from "./alternatives.json";
 
@@ -23,7 +23,7 @@ const original: Record<string, Original> = bindings;
 const alternative: Record<string, Alternative> = alternatives;
 
 export function showcase(book: Book) {
-  const edition = picturedEdition(book);
+  const edition = localEdition(book);
   if (!edition) return;
   const b = original[edition.isbn];
   if (b?.spine && b.back) {
@@ -35,11 +35,23 @@ export function showcase(book: Book) {
       back: b.back,
       spine: b.spine,
       front: new URL(`./covers/${isbn}.jpg`, import.meta.url).href,
-      alternate: false,
     };
   }
   const demo = alternative[edition.isbn];
   if (demo?.front && demo.spine && demo.back)
-    return { ...demo, edge: "#443e38", alternate: true };
+    return { ...demo, edge: "#443e38" };
+}
+// All views share the same front, ISBN and credit, even when 3D cannot load.
+export function displayedEdition(book: Book) {
+  const model = showcase(book);
+  if (model) return model;
+  const local = localEdition(book);
+  if (!local) return;
+  const isbn = local.isbn.replaceAll("-", "");
+  return {
+    ...local,
+    front: new URL(`./covers/${isbn}.jpg`, import.meta.url).href,
+    title: book.title,
+  };
 }
 export type Showcase = NonNullable<ReturnType<typeof showcase>>;

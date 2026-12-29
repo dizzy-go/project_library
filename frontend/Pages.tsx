@@ -13,8 +13,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
-import { showcase } from "./showcase";
-import { picturedEdition } from "./editions";
+import { showcase, displayedEdition } from "./showcase";
 import { Cover } from "./Cover";
 import { Favorite, ReserveButton } from "./Catalog";
 import { synopsis } from "./notes";
@@ -345,7 +344,7 @@ export function Home({ reader }: { reader: Reader }) {
 export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
   const { books } = reader;
   const about = synopsis(book);
-  const edition = picturedEdition(book);
+  const edition = displayedEdition(book);
   const model = showcase(book);
   const related =
     books
@@ -396,7 +395,7 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
             </div>
             <dl>
               <div>
-                <dt>Год издания</dt>
+                <dt>Год по каталогу</dt>
                 <dd>{book.year}</dd>
               </div>
               <div>
@@ -430,8 +429,8 @@ export function BookPage({ book, reader }: { book: Book; reader: Reader }) {
             <BookActions key={book.id} reader={reader} book={book} />
             {edition && (
               <p className="edition-credit">
-                Обложка в каталоге · ISBN {edition.isbn}. Библиотечный экземпляр
-                может отличаться.{" "}
+                Показано издание «{edition.title}» · ISBN {edition.isbn}.
+                Библиотечный экземпляр может отличаться.{" "}
                 <a
                   href={edition.source}
                   target="_blank"

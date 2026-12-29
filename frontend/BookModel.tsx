@@ -297,17 +297,16 @@ export default function BookModel({
             rel="noopener noreferrer"
             href={binding.source}
             aria-label={
-              (binding.alternate ? "Другое издание" : "Издание в 3D") +
-              " · Эксмо, " +
+              "Издание в 3D · Эксмо, " +
               binding.title +
               ", ISBN " +
               binding.isbn +
               " (источник в новой вкладке)"
             }
           >
-            {binding.alternate ? "Другое издание" : "Издание в 3D"} · Эксмо
+            Издание в 3D · Эксмо
           </a>
-          {binding.alternate && (
+          {binding.title !== book.title && (
             <>
               <br />
               {binding.title}
@@ -324,11 +323,9 @@ export default function BookModel({
             ? " × " + binding.depth.toLocaleString("ru-RU")
             : ""}{" "}
           мм
-          {binding.alternate && (
-            <button className="text-link" onClick={() => changeView(true)}>
-              Обложка из каталога
-            </button>
-          )}
+          <button className="text-link" onClick={() => changeView(true)}>
+            Обложка в 2D
+          </button>
         </div>
       </section>
     </>
